@@ -15,7 +15,16 @@ partial class Viewer : Form
     public Viewer()
     {
         Text = "Vehicle Data Viewer";
-        Icon = System.Drawing.Icon.ExtractAssociatedIcon(Application.ExecutablePath);
+        try
+        {
+            using var stream = typeof(Viewer).Assembly.GetManifestResourceStream("VehicleViewer.ico");
+            if (stream != null) Icon = new Icon(stream, 32, 32);
+        }
+        catch (Exception ex) when (ex is ArgumentException or IOException or System.ComponentModel.Win32Exception
+            or System.Runtime.InteropServices.ExternalException or NotSupportedException)
+        {
+            // Keep the default window icon if Windows cannot decode this resource.
+        }
         Font = new Font("Meiryo UI", 9);
         ForeColor = Color.FromArgb(32, 54, 80);
         BackColor = Face;
@@ -223,10 +232,44 @@ partial class Viewer : Form
     }
 
     [STAThread]
-    static void Main(string[] args)
+    static int Main(string[] args)
     {
-        ApplicationConfiguration.Initialize();
-        if (args is ["--self-test"]) { SelfTest(); return; }
-        Application.Run(new Viewer());
+        bool testing = args is ["--self-test"];
+        string stage = "Windows Forms の初期化";
+        try
+        {
+            ApplicationConfiguration.Initialize();
+            if (testing) { SelfTest(); return 0; }
+            stage = "メイン画面の作成";
+            using var viewer = new Viewer();
+            stage = "メイン画面の表示";
+            viewer.Shown += (_, _) => stage = "アプリの実行";
+            Application.Run(viewer);
+            return 0;
+        }
+        catch (Exception ex) when (!testing)
+        {
+            var path = SaveError(stage, ex);
+            var note = path == null ? "ログを保存できませんでした。" : $"エラーログ\n{path}";
+            MessageBox.Show($"{stage}中にエラーが発生しました。\n{ex.GetBaseException().Message}\n\n{note}",
+                "Vehicle Data Viewer", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            return 1;
+        }
+    }
+
+    static string? SaveError(string stage, Exception error)
+    {
+        try
+        {
+            var local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+            if (string.IsNullOrEmpty(local)) return null;
+            var dir = Path.Combine(local, "VehicleViewer");
+            Directory.CreateDirectory(dir);
+            string path = Path.Combine(dir, "error.log");
+            File.WriteAllText(path, $"{DateTimeOffset.Now:O}  {stage}\nVehicleViewer {typeof(Viewer).Assembly.GetName().Version}\n" +
+                $"{Environment.OSVersion}  {System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture}  .NET {Environment.Version}\n{error}");
+            return path;
+        }
+        catch { return null; } // A read-only profile must not prevent the dialog.
     }
 }

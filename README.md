@@ -15,6 +15,13 @@ Windows 用の走行ログ解析アプリです。CSV・TSV・MDF 3 / 4 の複�
 
 ![サンプル走行](preview.png)
 
+### ダブルクリックしても画面が出ない場合
+
+1. Windows が 64 ビット（x64）か確認してください。配布版は 32 ビット Windows では動作しません。
+2. [フォルダー版 ZIP](https://github.com/sdrdx4100/vehicle_Data_viewer/releases/latest/download/VehicleViewer-win-x64.zip) を PC 内の新しいフォルダーに「すべて展開」して、中の VehicleViewer.exe を起動します。DLL も一緒に置いてください。単体 EXE の起動時に必要な一時展開を省けます。
+3. 起動処理で例外を検出するとメッセージを表示し、直近のエラーを `%LOCALAPPDATA%\VehicleViewer\error.log` に保存します。アプリの処理に入る前に停止した場合などは記録されません。共有時はユーザー名やファイルパスを伏せてください。
+4. ログがない場合、Win+R で `eventvwr.msc` を開き、「Windows ログ → Application」で起動時刻付近の VehicleViewer.exe に関するエラーを確認してください。会社の PC で実行が制限されている場合は管理者に確認してください。
+
 **[MDF の読み込み手順と対応範囲](#mdf-の読み込み)**
 
 ## 目的別の使い方
@@ -194,6 +201,8 @@ dotnet publish -c Release -r win-x64 --self-contained true -p:PublishSingleFile=
 ```
 
 配布対象は `bin\portable\VehicleViewer.exe` です。
+
+フォルダー版は `dotnet publish -c Release -r win-x64 --self-contained true -o bin/folder` で生成し、出力フォルダーの中身をすべて ZIP に入れて配布します。
 
 ## 動作確認
 
