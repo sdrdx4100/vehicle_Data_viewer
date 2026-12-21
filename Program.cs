@@ -15,6 +15,7 @@ partial class Viewer : Form
     public Viewer()
     {
         Text = "Vehicle Data Viewer";
+        Icon = System.Drawing.Icon.ExtractAssociatedIcon(Application.ExecutablePath);
         Font = new Font("Meiryo UI", 9);
         ForeColor = Color.FromArgb(32, 54, 80);
         BackColor = Face;
