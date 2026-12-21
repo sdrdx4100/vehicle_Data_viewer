@@ -70,11 +70,12 @@ partial class Viewer
             var group = new ToolStripMenuItem(title);
             menu.Items.Add(group); return group;
         }
-        void Item(ToolStripMenuItem group, string text, Keys key, Action action)
+        ToolStripMenuItem Item(ToolStripMenuItem group, string text, Keys key, Action action)
         {
             var item = new ToolStripMenuItem(text) { ShortcutKeys = key };
             item.Click += (_, _) => action();
             group.DropDownItems.Add(item);
+            return item;
         }
         var file = Group("ファイル(&F)");
         Item(file, "2ログ比較サンプル", Keys.None, CompareDemo);
@@ -84,10 +85,16 @@ partial class Viewer
         Item(file, "MF4 サンプル", Keys.None, () => OpenLog(Log.DemoMdf));
         Item(file, "64信号サンプル", Keys.None, () => OpenLog(demo64));
         Item(file, "サンプル走行", Keys.None, () => OpenLog(demo));
-        Item(file, "選択イベントを保存", Keys.Control | Keys.E, SaveWindow);
+        var copy = Item(file, "グラフを画像としてコピー", CopyGraph, () => OutputGraph(false));
+        var save = Item(file, "グラフを PNG 保存", SaveGraph, () => OutputGraph(true));
+        void UpdateGraphCommands() => copy.Enabled = save.Enabled = copyGraph.Enabled = saveGraph.Enabled = ActiveGraph() != null;
+        tabs.SelectedIndexChanged += (_, _) => UpdateGraphCommands();
+        Shown += (_, _) => UpdateGraphCommands();
+        UpdateGraphCommands();
+        var eventCsv = Item(file, "選択イベントを保存", Keys.Control | Keys.E, SaveWindow);
         Item(file, "終了", Keys.Alt | Keys.F4, Close);
         var settings = Group("解析設定(&C)");
-        Item(settings, "信号設定", Keys.Control | Keys.I, () => EditSignal());
+        var profile = Item(settings, "信号設定", Keys.Control | Keys.I, () => EditSignal());
         Item(settings, "時刻・GPS 列", Keys.None, Configure);
         Item(settings, "設定を読み込む", Keys.Control | Keys.L, () => ConfigFile(false));
         Item(settings, "設定を保存", Keys.Control | Keys.S, () => ConfigFile(true));
@@ -101,7 +108,7 @@ partial class Viewer
         });
         Item(analysis, "基準点 A を設定", Keys.F6, Pin);
         Item(analysis, "基準点 A を解除", Keys.Shift | Keys.F6, () => plot.SetReference(null));
-        Item(analysis, "A-B 区間を CSV 保存", Keys.Control | Keys.Shift | Keys.E, SaveMeasurement);
+        var abCsv = Item(analysis, "A-B 区間を CSV 保存", Keys.Control | Keys.Shift | Keys.E, SaveMeasurement);
         Item(analysis, "A-B 区間を拡大", Keys.F9, ZoomMeasurement);
         Item(analysis, "前の信号ページ", Keys.Control | Keys.PageUp, () => TurnPage(-1));
         Item(analysis, "次の信号ページ", Keys.Control | Keys.PageDown, () => TurnPage(1));
@@ -112,6 +119,15 @@ partial class Viewer
             Item(view, tabs.TabPages[i].Text.Trim(), Keys.Control | (Keys)((int)Keys.D1 + i), () => tabs.SelectedIndex = index);
         }
         Item(view, "全範囲", Keys.F5, Full);
+        view.DropDownItems.Add(advanced);
+        void UpdateAdvanced()
+        {
+            foreach (var command in new[] { eventCsv, profile, abCsv })
+                command.Visible = command.Enabled = advanced.Checked;
+            export.Visible = reportCsv.Visible = advanced.Checked;
+        }
+        advanced.CheckedChanged += (_, _) => UpdateAdvanced();
+        UpdateAdvanced();
         Item(Group("ヘルプ(&H)"), "Mdf4Net ライセンス", Keys.None, () =>
         {
             using var reader = new StreamReader(typeof(Log).Assembly.GetManifestResourceStream("Mdf4Net-LICENSE.txt")!);

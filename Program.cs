@@ -44,7 +44,10 @@ partial class Viewer : Form
         Command("開く...", Choose, "計測ログを開く  Ctrl+O");
         Command("設定読込", () => ConfigFile(false), "Ctrl+L");
         Command("設定保存", () => ConfigFile(true), "Ctrl+S");
-        Command("信号設定", () => EditSignal(), "表示名・単位・変換式・無効値  Ctrl+I");
+        copyGraph.Click += (_, _) => OutputGraph(false);
+        saveGraph.Click += (_, _) => OutputGraph(true);
+        bar.Items.Add(copyGraph);
+        bar.Items.Add(saveGraph);
         Command("列設定", Configure, "時刻・緯度・経度・標高");
         Separator();
         Command("波形比較", () => tabs.SelectedTab = comparison, "Ctrl+8");
@@ -55,7 +58,7 @@ partial class Viewer : Form
         Command("A 設定", Pin, "基準点を固定  F6");
         Command("A 解除", () => plot.SetReference(null), "Shift+F6");
         Command("A–B 拡大", ZoomMeasurement, "F9");
-        Command("A–B 出力", SaveMeasurement, "Ctrl+Shift+E");
+
         var body = new Panel { Dock = DockStyle.Fill, Padding = new(3, 0, 3, 2) };
         Controls.Add(body);
         Controls.Add(bar);

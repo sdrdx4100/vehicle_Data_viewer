@@ -121,7 +121,14 @@ partial class Viewer
                 spec.Bind(plot.Data);
                 spec.Save(dialog.FileName);
             }
-            else ApplySpec(LayoutSpec.Read(dialog.FileName), plot.Data, source);
+            else
+            {
+                var spec = LayoutSpec.Read(dialog.FileName);
+                if (!advanced.Checked && spec.Profiles is { Length: > 0 } &&
+                    MessageBox.Show(this, "表示名・倍率などの信号設定が含まれます。適用しますか？", "解析設定",
+                        MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
+                ApplySpec(spec, plot.Data, source);
+            }
             Text = "Vehicle Data Viewer   —   " + Path.GetFileName(dialog.FileName);
         }
         catch (Exception ex) { MessageBox.Show(this, ex.Message, "解析設定"); }

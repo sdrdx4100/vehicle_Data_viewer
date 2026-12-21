@@ -12,7 +12,7 @@ partial class Viewer
 
         using var d = Dialog($"一覧を比較  —  {Path.GetFileName(source)}    {ids.Length} 信号    {find.Text}", 934, 585);
         d.FormBorderStyle = FormBorderStyle.Sizable;
-        d.MinimumSize = new(810, 440);
+        d.MinimumSize = new(850, 440);
         d.MaximizeBox = true;
         d.Icon = Icon;
         var graph = new ComparePlot { Unit = log.Suffix, CursorX = log.X[plot.CursorRow] };
@@ -132,8 +132,17 @@ partial class Viewer
         {
             if (e.RowIndex >= 0 && e.ColumnIndex >= 4 && grid[e.ColumnIndex, e.RowIndex].Tag is double t) Pick(t);
         };
+        void Output(bool save) => OutputGraph(save, graph, status.Text.Trim());
+        d.KeyPreview = true;
+        d.KeyDown += (_, e) =>
+        {
+            if (e.KeyData is not (CopyGraph or SaveGraph)) return;
+            e.SuppressKeyPress = true;
+            Output(e.KeyData == SaveGraph);
+        };
         actions.Controls.AddRange([ActionButton("全範囲", graph.Full, 70), ActionButton("最大差へ", LargestDifference, 82),
-            Caption("ドラッグで拡大  /  最小・最大をダブルクリックで移動", 314), apply, close]);
+            ActionButton("画像コピー", () => Output(false), 88), ActionButton("PNG 保存", () => Output(true), 82),
+            Caption("最小・最大をダブルクリックで移動", 192), apply, close]);
         d.Controls.AddRange([graph, grid, actions, status]);
         if (log.X[plot.LeftIndex] < log.X[plot.RightIndex]) Zoom(log.X[plot.LeftIndex], log.X[plot.RightIndex]);
         else graph.Full();

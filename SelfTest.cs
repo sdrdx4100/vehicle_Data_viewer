@@ -26,6 +26,22 @@ partial class Viewer
             Check(envelope.Indices.Contains(15001) && envelope.Indices.Contains(15002) && envelope.Indices.Contains(-1)
                 && envelope.Count == 49999 && envelope.Sum == 14 && envelope.Indices.Length < 2000, "dense peaks");
         }
+        void Graph(string name, Control? graph = null, string? caption = null)
+        {
+            Application.DoEvents();
+            using var bitmap = v.GraphImage(graph ?? v.ActiveGraph()!, caption);
+            string path = name + ".png";
+            bitmap.Save(path, System.Drawing.Imaging.ImageFormat.Png);
+            using var png = Image.FromFile(path);
+            Check(png.Size == bitmap.Size && bitmap.Width >= 180, "PNG " + name);
+        }
+        Check(!v.advanced.Checked && !v.export.Visible && v.copyGraph.Enabled, "viewer defaults");
+        v.advanced.Checked = true;
+        Check(v.export.Visible, "optional CSV");
+        v.advanced.Checked = false;
+        v.tabs.SelectedIndex = 1;
+        Check(!v.copyGraph.Enabled && !v.saveGraph.Enabled, "no table image");
+        v.tabs.SelectedIndex = 0;
         Shot(v, "preview");
         var trace = v.plot;
         trace.ScaleTime(.5);
@@ -42,12 +58,14 @@ partial class Viewer
         v.RefreshSignals();
         Application.DoEvents();
         Check(((Panel)trace.Parent!).VerticalScroll.Visible, "lane scroll");
+        using (var all = v.GraphImage(trace)) Check(all.Height == trace.Height && all.Height > trace.Parent!.Height, "scrollable graph");
         v.laneHeight = 86;
         v.RefreshSignals();
         Application.DoEvents();
         Check(!((Panel)trace.Parent!).VerticalScroll.Visible, "fit lanes");
         v.tabs.SelectedIndex = 5;
         Shot(v, "scatter");
+        Graph("graph-scatter");
         Check(v.scatter.Correlation is double corr && Math.Abs(corr - 0.8158196206003916) < .0000001, "correlation");
         v.ySignal.SelectedIndex = 0;
         v.scatter.Refresh();
@@ -55,6 +73,7 @@ partial class Viewer
         v.ySignal.SelectedIndex = 1;
         v.tabs.SelectedIndex = 6;
         Shot(v, "histogram");
+        Graph("graph-histogram");
         Check(v.histogram.Counts.Sum() == 1801, "distribution");
         v.tabs.SelectedIndex = 0;
         var log = v.plot.Data!;
@@ -62,6 +81,7 @@ partial class Viewer
         Check(v.route.Lat == 6 && v.route.Lon == 7 && v.route.Alt == 8, "mapping");
         v.tabs.SelectedIndex = 2;
         Shot(v, "route");
+        Graph("graph-route");
         v.tabs.SelectedIndex = 0;
         v.Search(d =>
         {
@@ -85,6 +105,7 @@ partial class Viewer
         v.plot.CursorRow = 1060;
         v.plot.Invalidate();
         Shot(v, "event");
+        Graph("graph-event");
         Check(v.plot.Measurement == new Window(1000, 1060, 1000, 1060), "measurement");
         v.ZoomMeasurement();
         v.tabs.SelectedIndex = 6;
@@ -189,6 +210,7 @@ partial class Viewer
                 Check(graph.Lines.Length == 4 && graph.From == 95 && graph.To == 109 && graph.CursorX == 102, "preview context");
                 Check(grid[3, 0].Value?.ToString() == "基準" && grid[3, 1].Value?.ToString() != "—", "preview delta");
                 Shot(d, "signal-preview");
+                Graph("graph-preview", graph, d.Controls.OfType<Label>().Single().Text);
                 d.Controls.OfType<FlowLayoutPanel>().Single().Controls.OfType<Button>().Single(b => b.Text == "最大差へ").PerformClick();
                 double peak = Enumerable.Range(950,141).Max(k => graph.Lines.Skip(1).Max(l => Math.Abs(l.Signal.Values[k] - graph.Lines[0].Signal.Values[k])));
                 Check(peak > 11 && graph.Lines.Skip(1).Max(l => Math.Abs(l.Value(graph.CursorX) - graph.Lines[0].Value(graph.CursorX))) == peak, "peak difference");
@@ -208,15 +230,18 @@ partial class Viewer
             v.arrangement.SelectedIndex = 2;
             Check(v.traces.Length == 2 && Math.Abs(v.traces[1].Value(102) - 43.73) < 1e-6, "signal compare");
             Shot(v, "overlay");
+            Graph("graph-overlay");
             v.arrangement.SelectedIndex = 0;
             v.OpenFiles([v.demo64, v.demo]);
             Check(v.firstLog.Log != v.secondLog.Log && v.traces.Length == 2, "two files");
             v.firstLog.Choose([11]); v.secondLog.Choose([0]);
             v.CompareZoom(95, 109); v.Position(102);
             Shot(v, "comparison");
+            Graph("graph-comparison");
             v.upper.Mark!(100); v.lower.Mark!(102); v.Align();
             Check(v.Offset == -2 && v.traces[1].Nearest(100) == 1020 && v.traces[1].Nearest(179) == -1, "alignment");
             v.arrangement.SelectedIndex = 1;
+            Graph("graph-side");
             Check(!v.panes.Panel2Collapsed && v.panes.Orientation == Orientation.Vertical, "vertical panes");
             v.tabs.SelectedIndex = 0;
             v.find.Text = "車輪速";

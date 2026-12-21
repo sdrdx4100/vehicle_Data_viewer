@@ -46,10 +46,12 @@ partial class Viewer
         ColumnHeadersBorderStyle = DataGridViewHeaderBorderStyle.Raised,
         RowTemplate = { Height = 22 }
     };
+    readonly Button reportCsv = new() { Text = "一覧を保存", Width = 120, Height = 24 };
     void SetupReport()
     {
         var panel = new FlowLayoutPanel { Dock = DockStyle.Top, Height = 31 };
-        panel.Controls.AddRange([ActionButton("ログを複数選択", StartBatch, 145), cancel, ActionButton("波形を開く", OpenResult), ActionButton("一覧を保存", SaveReport)]);
+        reportCsv.Click += (_, _) => SaveReport();
+        panel.Controls.AddRange([ActionButton("ログを複数選択", StartBatch, 145), cancel, ActionButton("波形を開く", OpenResult), reportCsv]);
         cancel.Click += (_, _) => running?.Cancel();
         FormClosing += (_, _) => running?.Cancel();
         foreach (var name in new[] { "ファイル", "No.", "開始", "終了", "継続", "単位", "判定・詳細" })
