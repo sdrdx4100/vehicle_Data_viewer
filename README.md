@@ -6,15 +6,10 @@ Windows 用の走行ログ解析アプリです。CSV・TSV の複数の信号�
 
 ## 起動
 
-Windows と .NET 10 SDK を使用します。Git がある場合は PowerShell で次のコマンドを実行します。
+1. Windows x64 の PC で [VehicleViewer.exe をダウンロード](https://github.com/sdrdx4100/vehicle_Data_viewer/releases/latest/download/VehicleViewer.exe)します。
+2. 任意のフォルダーに保存して、ダブルクリックで起動します。
 
-```powershell
-git clone https://github.com/sdrdx4100/vehicle_Data_viewer.git
-Set-Location vehicle_Data_viewer
-dotnet run -c Release
-```
-
-すでにダウンロードしている場合は、`VehicleViewer.csproj` があるフォルダーで `dotnet run -c Release` を実行します。ビルド後は `bin\Release\net10.0-windows\VehicleViewer.exe` から起動できます。
+.NET ランタイムとサンプルデータを同梱しています。インストーラーや追加の DLL は不要です。更新するときはアプリを終了し、[リリース一覧](https://github.com/sdrdx4100/vehicle_Data_viewer/releases)から新しい EXE を取得して置き換えます。配布ファイルは未署名です。
 
 最初に架空の走行ログが開きます。左の一覧で信号を選び、波形をクリックすると、その時点の値が各信号の「B 値」に並びます。横ドラッグで拡大、F5 で全範囲に戻せます。
 
@@ -150,6 +145,26 @@ Ctrl+7 でヒストグラムを開きます。表示範囲内の有効な値を�
 4. 結果をダブルクリックするとそのログを再読込し、一括解析時の設定と該当区間を開きます。「一覧を保存」で条件と全ファイルの判定を CSV に保存します。ファイルのフルパスを含むため共有時は確認してください。
 
 列は単位を含む見出しの完全一致で照合します。時刻列や条件列がない、または同名で重複しているログはエラーになります。行番号モードは各ログの行数で判定します。単位換算や異なる信号名の自動対応は行いません。入力はファイル単位でメモリに展開します。
+
+## ソースからビルドする
+
+Windows と .NET 10 SDK を使用します。Git がある場合は PowerShell で次のコマンドを実行します。
+
+```powershell
+git clone https://github.com/sdrdx4100/vehicle_Data_viewer.git
+Set-Location vehicle_Data_viewer
+dotnet run -c Release
+```
+
+すでにダウンロードしている場合は、`VehicleViewer.csproj` があるフォルダーで `dotnet run -c Release` を実行します。ビルド後は `bin\Release\net10.0-windows\VehicleViewer.exe` から起動できます。
+
+配布用の単体 EXE を生成する場合は、次のコマンドを実行します。
+
+```powershell
+dotnet publish -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o bin/portable
+```
+
+配布対象は `bin\portable\VehicleViewer.exe` です。
 
 ## 動作確認
 

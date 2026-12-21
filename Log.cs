@@ -10,12 +10,25 @@ partial record Log(string[] Headers, List<string[]> Rows, double[] X, string Axi
         double.TryParse(s, NumberStyles.Float, CultureInfo.InvariantCulture, out var n)
         && double.IsFinite(n) ? n : double.NaN;
 
+    public const string Demo = "sample://demo.csv";
+    public const string Demo64 = "sample://demo64.csv";
+
     public static Log Read(string path)
     {
         Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
         string content;
-        try { content = File.ReadAllText(path, new UTF8Encoding(false, true)); }
-        catch (DecoderFallbackException) { content = File.ReadAllText(path, Encoding.GetEncoding(932)); }
+        if (path is Demo or Demo64)
+        {
+            using var stream = typeof(Log).Assembly.GetManifestResourceStream(Path.GetFileName(path))
+                ?? throw new InvalidDataException("サンプルが見つかりません。");
+            using var sample = new StreamReader(stream, Encoding.UTF8);
+            content = sample.ReadToEnd();
+        }
+        else
+        {
+            try { content = File.ReadAllText(path, new UTF8Encoding(false, true)); }
+            catch (DecoderFallbackException) { content = File.ReadAllText(path, Encoding.GetEncoding(932)); }
+        }
 
         using var reader = new TextFieldParser(new StringReader(content));
         var first = content.Split('\n', 2)[0];

@@ -8,8 +8,8 @@ partial class Viewer : Form
     static readonly Color Face = Color.FromArgb(235, 241, 248);
     readonly TabControl tabs = new() { Dock = DockStyle.Fill };
     readonly TabPage chart = new("  波形モニター  ") { BackColor = Color.White };
-    readonly string demo64 = Path.Combine(AppContext.BaseDirectory, "demo64.csv");
-    readonly string demo = Path.Combine(AppContext.BaseDirectory, "demo.csv");
+    readonly string demo64 = Log.Demo64;
+    readonly string demo = Log.Demo;
     bool loading;
 
     public Viewer()

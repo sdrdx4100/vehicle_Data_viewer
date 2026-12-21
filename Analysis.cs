@@ -66,7 +66,7 @@ partial class Viewer
         if (plot.Data is not { } log) return;
         using var d = new SaveFileDialog { Filter = "CSV|*.csv", FileName = $"{Path.GetFileNameWithoutExtension(source)}_{suffix}.csv" };
         if (d.ShowDialog() != DialogResult.OK) return;
-        if (string.Equals(Path.GetFullPath(source), d.FileName, StringComparison.OrdinalIgnoreCase))
+        if (source is not (Log.Demo or Log.Demo64) && string.Equals(Path.GetFullPath(source), d.FileName, StringComparison.OrdinalIgnoreCase))
         {
             MessageBox.Show("元のログとは別の保存先を指定してください。"); return;
         }
