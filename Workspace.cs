@@ -80,6 +80,7 @@ partial class Viewer
         Item(file, "2ログ比較サンプル", Keys.None, CompareDemo);
         Item(file, "比較ログを開く", Keys.Control | Keys.Shift | Keys.O, ChooseSecond);
         Item(file, "計測ログを開く", Keys.Control | Keys.O, Choose);
+        Item(file, "MDF 3 サンプル", Keys.None, () => OpenLog(Log.Demo3));
         Item(file, "MF4 サンプル", Keys.None, () => OpenLog(Log.DemoMdf));
         Item(file, "64信号サンプル", Keys.None, () => OpenLog(demo64));
         Item(file, "サンプル走行", Keys.None, () => OpenLog(demo));

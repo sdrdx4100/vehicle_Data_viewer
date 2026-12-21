@@ -37,7 +37,7 @@ record LayoutSpec(int Version, string? Time, int Unit, string? Latitude, string?
             time = Array.IndexOf(input.Headers, Time);
             if (time < 0 || input.Headers.Count(h => h == Time) != 1) throw new InvalidDataException($"時刻列が未検出または重複しています。 {Time}");
         }
-        if (input.IsMdf && (time != 0 || Unit != 0)) throw new InvalidDataException("MF4 の時刻軸は固定です。MF4 で保存した解析設定を使用してください。");
+        if (input.IsMdf && (time != 0 || Unit != 0)) throw new InvalidDataException("MDF の時刻軸は固定です。MDF で保存した解析設定を使用してください。");
         var log = input.TimeColumn == time && input.Unit == Unit ? input : Log.Create(input.Headers, input.Rows, time, Unit);
         log = log.WithProfiles(Profiles);
         List<Rule> rules = [];

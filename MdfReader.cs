@@ -34,8 +34,9 @@ partial record Signal
 
 partial record Log
 {
+    public const string Demo3 = "sample://demo.mdf";
     public const string DemoMdf = "sample://demo.mf4";
-    public const string FileFilter = "計測ログ|*.csv;*.tsv;*.txt;*.mf4;*.mdf|ASAM MDF 4|*.mf4;*.mdf|テキストログ|*.csv;*.tsv;*.txt|すべてのファイル|*.*";
+    public const string FileFilter = "計測ログ|*.csv;*.tsv;*.txt;*.mf4;*.mdf;*.dat|ASAM MDF 3 / 4|*.mf4;*.mdf;*.dat|テキストログ|*.csv;*.tsv;*.txt|すべてのファイル|*.*";
     public string? MdfVersion { get; init; }
     public bool IsMdf => MdfVersion != null;
     public int Excluded { get; init; }
@@ -47,19 +48,20 @@ partial record Log
         double value = (signal.Original ?? signal).Exact(row);
         return double.IsFinite(value) ? value.ToString("R", CultureInfo.InvariantCulture) : "";
     }
-    public static bool IsMeasurement(string path) => Path.GetExtension(path).ToLowerInvariant() is ".mf4" or ".mdf";
+    public static bool IsMeasurement(string path) => Path.GetExtension(path).ToLowerInvariant() is ".mf4" or ".mdf" or ".dat";
 }
 
 static class MdfReader
 {
     public static Log Read(string path, Func<string[], bool[]?>? select = null)
     {
-        using Stream stream = path == Log.DemoMdf ? typeof(Log).Assembly.GetManifestResourceStream("demo.mf4")! : File.OpenRead(path);
+        using Stream stream = path is Log.DemoMdf or Log.Demo3 ? typeof(Log).Assembly.GetManifestResourceStream(Path.GetFileName(path))! : File.OpenRead(path);
         {
             Span<byte> signature = stackalloc byte[12];
             if (stream.Read(signature) != 12 || !(signature.StartsWith("MDF     "u8) || signature.StartsWith("UnFinMF "u8)))
                 throw new InvalidDataException("ASAM MDF ファイルのヘッダーを確認できません。");
-            if (signature[8] != '4') throw new InvalidDataException("MDF 4 系のみに対応しています。MDF 3 以前は CSV または MF4 に変換してください。");
+            if (signature[8] == '3') return new Mdf3Reader(stream).Read(select);
+            if (signature[8] != '4') throw new InvalidDataException("MDF 3 系と 4 系に対応しています。");
         }
         stream.Position = 0;
         using var file = Mdf4File.Open(stream, true);
@@ -76,16 +78,11 @@ static class MdfReader
                 {
                     excluded++; continue;
                 }
-                string raw = string.IsNullOrWhiteSpace(c.Name) ? "信号" : c.Name.Trim();
-                string unit = string.IsNullOrWhiteSpace(c.Unit) ? "" : $" [{c.Unit.Trim()}]";
-                string label = raw + unit;
-                for (int n = 2; !names.Add(label); n++) label = $"{raw} #{n}{unit}";
+                string label = Label(names, c.Name, c.Unit);
                 list.Add((c, label));
             }
         }
-        if (list.Count == 0) throw new InvalidDataException("読み込める時刻付きの数値信号がありません。CAN 生フレームや文字列は対象外です。");
-        bool[]? chosen = select?.Invoke(list.Select(c => c.label).ToArray());
-        if (select != null && chosen == null) throw new OperationCanceledException();
+        var chosen = Select(list.Select(c => c.label).ToArray(), select);
         var data = new List<(string label, double[] values, double[] times, string description)>();
         var clocks = new Dictionary<Mdf4ChannelGroup, double[]>();
         foreach (var (channel, label) in list.Where((item, i) => chosen == null || chosen[i]))
@@ -95,20 +92,7 @@ static class MdfReader
             {
                 times = group.ReadTimestamps();
                 string unit = group.ResolvedMasterChannel!.Unit?.Trim().ToLowerInvariant() ?? "";
-                double factor = unit switch
-                {
-                    "" or "s" or "sec" or "second" or "seconds" => 1,
-                    "ms" => 1e-3,
-                    "us" or "µs" or "μs" => 1e-6,
-                    "ns" => 1e-9,
-                    _ => throw new InvalidDataException($"未対応の時刻単位です。{unit} ({label})")
-                };
-                for (int i = 0; i < times.Length; i++)
-                {
-                    times[i] *= factor;
-                    if (!double.IsFinite(times[i]) || (i > 0 && times[i] <= times[i - 1]))
-                        throw new InvalidDataException($"時刻に欠損、重複または逆転があります。{label}  サンプル {i + 1}");
-                }
+                NormalizeTime(times, unit, label);
                 clocks.Add(group, times);
             }
             if (times.Length == 0) { excluded++; continue; }
@@ -116,12 +100,54 @@ static class MdfReader
             if (values.Length != times.Length) throw new InvalidDataException($"時刻とデータの件数が一致しません。{label}");
             data.Add((label, values, times, channel.Comment ?? ""));
         }
+        return Assemble(file.VersionText, excluded, data);
+    }
+
+    internal static string Label(HashSet<string> names, string? name, string? symbol)
+    {
+        string raw = string.IsNullOrWhiteSpace(name) ? "信号" : name.Trim();
+        string unit = string.IsNullOrWhiteSpace(symbol) ? "" : $" [{symbol.Trim()}]";
+        string label = raw + unit;
+        for (int n = 2; !names.Add(label); n++) label = $"{raw} #{n}{unit}";
+        return label;
+    }
+
+    internal static bool[]? Select(string[] labels, Func<string[], bool[]?>? select)
+    {
+        if (labels.Length == 0) throw new InvalidDataException("読み込める時刻付きの数値信号がありません。CAN 生フレームや文字列は対象外です。");
+        bool[]? chosen = select?.Invoke(labels);
+        if (select != null && chosen == null) throw new OperationCanceledException();
+        return chosen;
+    }
+
+    internal static void NormalizeTime(double[] times, string unit, string label)
+    {
+        double factor = unit switch
+        {
+            "" or "s" or "sec" or "second" or "seconds" => 1,
+            "ms" => 1e-3,
+            "us" or "µs" or "μs" => 1e-6,
+            "ns" => 1e-9,
+            _ => throw new InvalidDataException($"未対応の時刻単位です。{unit} ({label})")
+        };
+        for (int i = 0; i < times.Length; i++)
+        {
+            times[i] *= factor;
+            if (!double.IsFinite(times[i]) || (i > 0 && times[i] <= times[i - 1]))
+                throw new InvalidDataException($"時刻に欠損、重複または逆転があります。{label}  サンプル {i + 1}");
+        }
+    }
+
+    internal static Log Assemble(string version, int excluded,
+        List<(string label, double[] values, double[] times, string description)> data)
+    {
+        var clocks = data.Select(d => d.times).Distinct().ToArray();
         if (data.Count == 0) throw new InvalidDataException("選択した信号にサンプルがありません。");
-        var x = clocks.Count == 1 ? (double[])clocks.Values.First().Clone()
-            : clocks.Values.SelectMany(t => t).Distinct().Order().ToArray();
+        var x = clocks.Length == 1 ? (double[])clocks.First().Clone()
+            : clocks.SelectMany(t => t).Distinct().Order().ToArray();
         var mappings = new Dictionary<double[], SampleClock>();
         double origin = x[0];
-        foreach (var times in clocks.Values)
+        foreach (var times in clocks)
         {
             var indices = new int[times.Length];
             for (int i = 0; i < times.Length; i++)
@@ -134,6 +160,6 @@ static class MdfReader
         for (int i = 0; i < x.Length; i++) x[i] -= origin;
         var signals = data.Select(d => new Signal(d.label, d.values) { Clock = mappings[d.times], Description = d.description }).ToList();
         string[] headers = ["Time [s]", .. signals.Select(s => s.Name)];
-        return new Log(headers, [], x, "経過時間 [s]", signals) { MdfVersion = file.VersionText, TimeColumn = 0, Excluded = excluded };
+        return new Log(headers, [], x, "経過時間 [s]", signals) { MdfVersion = version, TimeColumn = 0, Excluded = excluded };
     }
 }

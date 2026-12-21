@@ -8,7 +8,7 @@ partial class Viewer
 
     bool[]? PickMdfChannels(string path, string[] names, Action<Form>? test = null)
     {
-        using var d = Dialog("MF4 信号選択  —  " + Path.GetFileName(path), 600, 500);
+        using var d = Dialog("MDF 信号選択  —  " + Path.GetFileName(path), 600, 500);
         bool[] chosen = Enumerable.Repeat(true, names.Length).ToArray();
         var search = new TextBox { Left = 14, Top = 16, Width = 330, PlaceholderText = "信号名・単位で絞り込み" };
         var rows = new CheckedListBox { Left = 14, Top = 52, Width = 570, Height = 350, CheckOnClick = true, HorizontalScrollbar = true, IntegralHeight = false };
