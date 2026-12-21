@@ -175,6 +175,32 @@ partial class Viewer
             Check(v.signals.RowCount == 64 && v.plot.Channels.SequenceEqual([0, 10, 11, 12, 13]) && v.plot.CursorRow == 1020, "demo64 launch");
             Check(!((Panel)trace.Parent!).VerticalScroll.Visible, "fit five traces");
             Shot(v, "wheel-speed");
+            v.find.Text = "車輪速　-fR | rpm";
+            Check(v.signals.RowCount == 4, "OR, exclusion and full-width space");
+            v.find.Text = "車*速 f";
+            Check(v.signals.RowCount == 2, "wildcard");
+            v.find.Text = "車輪速";
+            var before = v.selected.ToArray();
+            Shot(v, "signal-search");
+            v.PreviewMatches(d =>
+            {
+                var graph = d.Controls.OfType<ComparePlot>().Single();
+                var grid = d.Controls.OfType<DataGridView>().Single();
+                Check(graph.Lines.Length == 4 && graph.From == 95 && graph.To == 109 && graph.CursorX == 102, "preview context");
+                Check(grid[3, 0].Value?.ToString() == "基準" && grid[3, 1].Value?.ToString() != "—", "preview delta");
+                Shot(d, "signal-preview");
+                d.Controls.OfType<FlowLayoutPanel>().Single().Controls.OfType<Button>().Single(b => b.Text == "最大差へ").PerformClick();
+                double peak = Enumerable.Range(950,141).Max(k => graph.Lines.Skip(1).Max(l => Math.Abs(l.Signal.Values[k] - graph.Lines[0].Signal.Values[k])));
+                Check(peak > 11 && graph.Lines.Skip(1).Max(l => Math.Abs(l.Value(graph.CursorX) - graph.Lines[0].Value(graph.CursorX))) == peak, "peak difference");
+                grid.CurrentCell = grid[0, 1];
+                Check(grid[3, 1].Value?.ToString() == "基準", "change reference");
+                graph.Zoom!(100,104);
+                graph.Pick!(103);
+                d.DialogResult = DialogResult.OK;
+            });
+            Check(v.plot.LeftIndex == 1000 && v.plot.RightIndex == 1040 && v.plot.CursorRow == 1030 && v.selected.SequenceEqual(before), "preview apply");
+            v.plot.Previous();
+            v.find.Clear();
             v.OverlayPage();
             Check(v.Overlay && v.traces.Length == 5 && v.startX == 95 && v.endX == 109, "overlay page");
             v.tabs.SelectedTab = v.comparison;
@@ -192,6 +218,11 @@ partial class Viewer
             Check(v.Offset == -2 && v.traces[1].Nearest(100) == 1020 && v.traces[1].Nearest(179) == -1, "alignment");
             v.arrangement.SelectedIndex = 1;
             Check(!v.panes.Panel2Collapsed && v.panes.Orientation == Orientation.Vertical, "vertical panes");
+            v.tabs.SelectedIndex = 0;
+            v.find.Text = "車輪速";
+            v.PreviewMatches(d => d.DialogResult = DialogResult.Cancel);
+            Check(v.firstLog.Log != v.secondLog.Log && v.Offset == -2 && v.firstLog.Selected.SequenceEqual([11]), "preview preserves two logs");
+            v.tabs.SelectedTab = v.comparison;
             v.ResetAlignment();
             Check(v.Offset == 0 && v.endX == 180, "compare reset");
             v.CompareDemo();

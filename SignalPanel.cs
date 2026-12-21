@@ -3,6 +3,7 @@
 record SignalSet(string Name, string[] Signals, string? Pinned);
 partial class Viewer
 {
+    readonly Button previewMatches = new() { Text = "一覧を比較", Width = 102, Height = 24 };
     readonly DataGridView signals = Grid();
     readonly List<int> selected = [];
     readonly List<SignalSet> sets = [];
@@ -42,6 +43,12 @@ partial class Viewer
         find.KeyDown += (_, e) =>
         {
             if (e.KeyCode == Keys.Escape) { find.Clear(); e.SuppressKeyPress = true; }
+            if (e.KeyData == (Keys.Control | Keys.Enter))
+            {
+                previewMatches.PerformClick();
+                e.SuppressKeyPress = true;
+                return;
+            }
             if (e.KeyCode == Keys.Enter && signals.Rows.Count > 0)
             {
                 signals.Focus(); signals.CurrentCell = signals[1, 0]; e.SuppressKeyPress = true;
@@ -69,6 +76,8 @@ partial class Viewer
         pageSize.SelectedIndexChanged += (_, _) => { if (!loading) { page = 0; RefreshSignals(); } };
         pageNumber.TextAlign = ContentAlignment.MiddleCenter;
         Flow(DockStyle.Bottom, Caption("表示", 34), pageSize, prevPage, pageNumber, nextPage);
+        previewMatches.Click += (_, _) => PreviewMatches();
+        Flow(DockStyle.Top, previewMatches, Caption("空白 AND   | OR   - 除外   *", 164));
         Flow(DockStyle.Top, ActionButton("一括追加", () => Bulk(true), 78), ActionButton("一括解除", () => Bulk(false), 78), onlyChecked);
         find.Dock = DockStyle.Fill;
         find.PlaceholderText = "信号名・単位で絞り込み  Ctrl+G";
@@ -116,14 +125,13 @@ partial class Viewer
         if (focus >= log.Signals.Count) focus = -1;
         signals.SuspendLayout();
         signals.Rows.Clear();
-        var words = find.Text.Split([' ', '　'], StringSplitOptions.RemoveEmptyEntries);
+        var filter = new SignalFilter(find.Text);
         var ids = onlyChecked.Checked ? selected.AsEnumerable() : Enumerable.Range(0, log.Signals.Count);
         int current = -1;
         foreach (int i in ids)
         {
             string name = log.Signals[i].Name;
-            string searchText = name + " " + log.Signals[i].Column;
-            if (!words.All(s => searchText.Contains(s, StringComparison.OrdinalIgnoreCase))) continue;
+            if (!filter.Matches(log.Signals[i])) continue;
             int k = signals.Rows.Add(selected.Contains(i), i == pinned ? "◆ " + name : name, "");
             var row = signals.Rows[k];
             row.Tag = i;
@@ -133,6 +141,8 @@ partial class Viewer
         }
         if (current >= 0) signals.CurrentCell = signals[1, current];
         if (top > 0 && top < signals.RowCount && current >= top && current < top + signals.DisplayedRowCount(false)) signals.FirstDisplayedScrollingRowIndex = top;
+        previewMatches.Enabled = signals.RowCount > 0;
+        previewMatches.Text = $"一覧を比較 ({signals.RowCount})";
         signals.ResumeLayout();
         lastReading = -1;
         ReadValues();

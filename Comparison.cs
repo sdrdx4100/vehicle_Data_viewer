@@ -30,16 +30,18 @@ class ComparePicker : Panel
             Caption(); Changed?.Invoke();
         };
     }
+    public void FocusSearch() { search.Focus(); search.SelectAll(); }
     void Caption() => title.Text = $"  {side + 1}   {System.IO.Path.GetFileName(PathName)}   [{Selected.Count} 信号]";
     void Filter()
     {
         updating = true;
         items.BeginUpdate();
         items.Items.Clear(); visible.Clear();
+        var filter = new SignalFilter(search.Text);
         if (Log != null) for (int i = 0; i < Log.Signals.Count; i++)
             {
                 string name = Log.Signals[i].Name;
-                if (!name.Contains(search.Text.Trim(), StringComparison.OrdinalIgnoreCase)) continue;
+                if (!filter.Matches(Log.Signals[i])) continue;
                 visible.Add(i);
                 items.Items.Add(name, Selected.Contains(i));
             }

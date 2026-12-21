@@ -94,7 +94,11 @@ partial class Viewer
         var analysis = Group("解析(&A)");
         Item(analysis, "条件検索", Keys.Control | Keys.F, () => Search());
         Item(analysis, "複数ログを解析", Keys.Control | Keys.B, StartBatch);
-        Item(analysis, "信号を検索", Keys.Control | Keys.G, () => { find.Focus(); find.SelectAll(); });
+        Item(analysis, "信号を検索", Keys.Control | Keys.G, () =>
+        {
+            if (tabs.SelectedTab == comparison) (secondLog.ContainsFocus ? secondLog : firstLog).FocusSearch();
+            else { find.Focus(); find.SelectAll(); }
+        });
         Item(analysis, "基準点 A を設定", Keys.F6, Pin);
         Item(analysis, "基準点 A を解除", Keys.Shift | Keys.F6, () => plot.SetReference(null));
         Item(analysis, "A-B 区間を CSV 保存", Keys.Control | Keys.Shift | Keys.E, SaveMeasurement);

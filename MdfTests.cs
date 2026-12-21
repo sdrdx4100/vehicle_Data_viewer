@@ -4,6 +4,13 @@ partial class Viewer
 {
     static void MdfTests(Viewer v, Action<bool, string> check, Action<Form, string> shot)
     {
+        var picked = v.PickMdfChannels(Log.Demo3, ["Speed [km/h]", "Flag"], d =>
+        {
+            d.Controls.OfType<TextBox>().Single().Text = "sp*d km | xyz";
+            d.Controls.OfType<Button>().Single(b => b.Text == "一致のみ").PerformClick();
+            ((Button)d.AcceptButton!).PerformClick();
+        });
+        check(picked != null && picked.SequenceEqual([true, false]), "MDF filter only matches");
         var log = MdfReader.Read(Log.DemoMdf, names => v.PickMdfChannels(Log.DemoMdf, names, d =>
         {
             shot(d, "mf4-selection");
@@ -17,6 +24,9 @@ partial class Viewer
         check(double.IsNaN(flag.At(0)) && double.IsNaN(flag.At(105)) && flag.At(31) == 1, "MF4 bounded hold");
         check(log.Cell(0, 2) == "" && log.Cell(1, 1) == "" && log.Cell(1, 2) == "0", "MF4 sparse table");
         v.Install(log, Log.DemoMdf);
+        v.find.Text = "Wheel speed";
+        check(v.signals.RowCount == 1, "MDF description filter");
+        v.find.Clear();
         v.plot.Seek(3);
         shot(v, "mf4");
         check(v.plot.Samples(flag).Count == 5 && v.plot.Samples(speed).Count == 101, "MF4 envelopes");
