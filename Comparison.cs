@@ -209,9 +209,10 @@ partial class Viewer
     {
         if (plot.Data == null) return;
         tabs.SelectedTab = comparison;
-        using var d = new OpenFileDialog { Filter = "走行ログ|*.csv;*.tsv;*.txt|すべてのファイル|*.*" };
+        using var d = new OpenFileDialog { Filter = Log.FileFilter };
         if (d.ShowDialog() != DialogResult.OK) return;
-        try { SetSecond(Log.Read(d.FileName), d.FileName); }
+        try { SetSecond(ReadInteractive(d.FileName), d.FileName); }
+        catch (OperationCanceledException) { }
         catch (Exception ex) { MessageBox.Show(this, ex.Message, "比較ログ"); }
     }
 }

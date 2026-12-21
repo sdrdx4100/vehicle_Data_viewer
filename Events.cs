@@ -4,7 +4,7 @@ record Rule(int Index, string Op, double Value)
 {
     public bool Match(Log log, int row)
     {
-        double x = log.Signals[Index].Values[row];
+        double x = log.Signals[Index].At(row);
         return double.IsFinite(x) && Op switch
         {
             ">=" => x >= Value,
@@ -48,6 +48,6 @@ record Query(List<Rule> Rules, bool All, double Before, double After, double Dur
         static string Line(string[] fields) => string.Join(",", fields.Select(s => "\"" + s.Replace("\"", "\"\"") + "\""));
         using var writer = new StreamWriter(path, false, new UTF8Encoding(true));
         writer.WriteLine(Line(log.Headers));
-        for (int i = hit.First; i <= hit.Last; i++) writer.WriteLine(Line(log.Rows[i]));
+        for (int i = hit.First; i <= hit.Last; i++) writer.WriteLine(Line(log.IsMdf ? Enumerable.Range(0, log.Headers.Length).Select(c => log.Cell(i, c)).ToArray() : log.Rows[i]));
     }
 }

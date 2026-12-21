@@ -36,7 +36,7 @@ partial class TraceView : Control
     public void ResetRange()
     {
         left = 0;
-        right = (Data?.Rows.Count ?? 1) - 1;
+        right = (Data?.X.Length ?? 1) - 1;
         anchor = -1;
         Invalidate();
     }
@@ -126,12 +126,12 @@ partial class TraceView : Control
             g.DrawRectangle(Pens.LightSlateGray, margin, top, Span, bottom - top);
             using var ink = new SolidBrush(inks[Channels[j] % inks.Length]);
             using var pen = new Pen(ink, 1.55f);
-            string value = double.IsFinite(v[CursorRow]) ? v[CursorRow].ToString("G6") : "—";
+            string value = double.IsFinite(signal.At(CursorRow)) ? signal.At(CursorRow).ToString("G6") : "—";
             string readout = $"{signal.Name}    B={value}";
             if (Reference is int a)
             {
                 string Format(double z) => double.IsFinite(z) ? z.ToString("G6") : "—";
-                readout = $"{signal.Name}    A={Format(v[a])}    B={value}    Δ={Format(v[CursorRow] - v[a])}";
+                readout = $"{signal.Name}    A={Format(signal.At(a))}    B={value}    Δ={Format(signal.At(CursorRow) - signal.At(a))}";
             }
             g.DrawString(readout, bold, ink, 16, y);
             if (bottom <= top) continue;
@@ -165,7 +165,7 @@ partial class TraceView : Control
                 float x1 = Pixel(Math.Max(left, hit.Start)), x2 = Pixel(Math.Min(right, hit.End));
                 g.FillRectangle(band, x1 - 1, top, Math.Max(3, x2 - x1 + 2), bottom - top);
             }
-            float Y(int i) => hi == lo ? (top + bottom) / 2 : bottom - (float)((v[i] - lo) / (hi - lo)) * (bottom - top);
+            float Y(double valueAtPoint) => hi == lo ? (top + bottom) / 2 : bottom - (float)((valueAtPoint - lo) / (hi - lo)) * (bottom - top);
             bool step = Steps.Contains(Channels[j]);
             List<PointF> line = [];
             void Flush()
@@ -177,8 +177,8 @@ partial class TraceView : Control
             foreach (int i in samples.Indices)
                 if (i >= 0)
                 {
-                    if (line.Count > 0 && step) line.Add(new(Pixel(i), line[^1].Y));
-                    line.Add(new(Pixel(i), Y(i)));
+                    if (line.Count > 0 && step) line.Add(new(Pixel(signal.Row(i)), line[^1].Y));
+                    line.Add(new(Pixel(signal.Row(i)), Y(v[i])));
                 }
                 else Flush();
             Flush();
@@ -187,13 +187,13 @@ partial class TraceView : Control
             {
                 using var referencePen = new Pen(Color.Red) { DashStyle = DashStyle.Dash };
                 g.DrawLine(referencePen, Pixel(mark), top, Pixel(mark), bottom);
-                if (double.IsFinite(v[mark])) g.DrawRectangle(Pens.Red, Pixel(mark) - 3, Y(mark) - 3, 6, 6);
+                if (double.IsFinite(signal.At(mark))) g.DrawRectangle(Pens.Red, Pixel(mark) - 3, Y(signal.At(mark)) - 3, 6, 6);
             }
             if (CursorRow >= left && CursorRow <= right)
             {
                 float px = Pixel(CursorRow);
                 g.DrawLine(Pens.SlateGray, px, top, px, bottom);
-                if (double.IsFinite(v[CursorRow])) g.FillEllipse(ink, px - 3, Y(CursorRow) - 3, 6, 6);
+                if (double.IsFinite(signal.At(CursorRow))) g.FillEllipse(ink, px - 3, Y(signal.At(CursorRow)) - 3, 6, 6);
             }
         }
         for (int k = 0; k <= 6; k++)

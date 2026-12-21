@@ -9,7 +9,7 @@ record BatchLine(string Path, int Index, string Start, string End, string Length
     {
         try
         {
-            var (log, q) = spec.Bind(Log.Read(path));
+            var (log, q) = spec.Bind(spec.ReadForBatch(path));
             var found = q!.Search(log);
             if (found.Count == 0) return [new(path, 0, "", "", "", log.Suffix, "該当なし")];
             return found.Select((w, i) => new BatchLine(path, i + 1, log.X[w.Start].ToString("0.######"),
@@ -67,7 +67,7 @@ partial class Viewer
         tabs.SelectedTab = batchPage;
         if (running != null) return;
         if (query == null) { MessageBox.Show(this, "先に「条件検索」で検索条件を設定してください。"); return; }
-        using var d = new OpenFileDialog { Multiselect = true, Filter = "走行ログ|*.csv;*.tsv;*.txt" };
+        using var d = new OpenFileDialog { Multiselect = true, Filter = Log.FileFilter };
         if (d.ShowDialog() != DialogResult.OK) return;
         await RunBatch(Snapshot(), d.FileNames);
     }
@@ -107,7 +107,7 @@ partial class Viewer
         if (batchSpec == null || report.CurrentRow?.Tag is not BatchLine line || line.Index < 0) return;
         try
         {
-            var input = Log.Read(line.Path);
+            var input = batchSpec.ReadForBatch(line.Path);
             var (log, q) = batchSpec.Bind(input);
             if (line.Index > 0)
             {

@@ -59,7 +59,7 @@ partial class Viewer
             try
             {
                 var p = Read();
-                double raw = (Current().Original ?? Current()).Values[plot.CursorRow];
+                double raw = (Current().Original ?? Current()).At(plot.CursorRow);
                 string Format(double x) => double.IsFinite(x) ? x.ToString("G10") : "欠損";
                 preview.Text = $"  カーソル B    {Format(raw)}    →    {Format(p.ConvertValue(raw))} {p.Unit}";
                 preview.ForeColor = Color.MidnightBlue;

@@ -15,6 +15,7 @@ partial record Log(string[] Headers, List<string[]> Rows, double[] X, string Axi
 
     public static Log Read(string path)
     {
+        if (IsMeasurement(path)) return MdfReader.Read(path);
         Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
         string content;
         if (path is Demo or Demo64)

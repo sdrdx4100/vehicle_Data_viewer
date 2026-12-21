@@ -231,5 +231,6 @@ partial class Viewer
             Check(example.Nearest(.51) == 1 && example.Nearest(0) == -1 && example.Bounds(.2, 1.3) == (1, 3), "uneven samples");
         }
         finally { File.Delete(file); }
+        MdfTests(v,Check,Shot);
     }
 }

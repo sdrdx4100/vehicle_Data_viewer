@@ -107,11 +107,11 @@ class DistributionView : Control
         double xmin = double.PositiveInfinity, xmax = double.NegativeInfinity, ymin = xmin, ymax = xmax;
         int n = 0;
         double mx = 0, my = 0, vx = 0, vy = 0, cov = 0;
-        bool Valid(int i) => double.IsFinite(xs.Values[i]) && (frequency || double.IsFinite(ys.Values[i]));
+        bool Valid(int i) => double.IsFinite(xs.Exact(i)) && (frequency || double.IsFinite(ys.At(i)));
         for (int i = a; i <= b; i++)
         {
             if (!Valid(i)) continue;
-            double x = xs.Values[i], y = frequency ? 0 : ys.Values[i];
+            double x = xs.Exact(i), y = frequency ? 0 : ys.At(i);
             xmin = Math.Min(xmin, x); xmax = Math.Max(xmax, x);
             ymin = Math.Min(ymin, y); ymax = Math.Max(ymax, y);
             double dx = x - mx, dy = y - my;
@@ -128,14 +128,14 @@ class DistributionView : Control
             Counts = new int[count];
             for (int i = a; i <= b; i++) if (Valid(i))
                 {
-                    int k = constant ? 0 : Math.Clamp((int)((xs.Values[i] - xmin) / (xmax - xmin) * count), 0, count - 1);
+                    int k = constant ? 0 : Math.Clamp((int)((xs.Exact(i) - xmin) / (xmax - xmin) * count), 0, count - 1);
                     Counts[k]++;
                 }
             ymin = 0; ymax = Counts.Max();
         }
         string extra = frequency ? $"階級数={count}    平均={mx:G6}    σ={Math.Sqrt(vx / n):G6}" :
             $"Pearson r={Correlation?.ToString("F5") ?? "—"}     青=計測点   橙=選択イベント   赤=B";
-        Label($"{log.X[a]:G8} ～ {log.X[b]:G8} {log.Suffix}     N={n}    除外={b - a + 1 - n}     {extra}", 10, 8);
+        Label($"{log.X[a]:G8} ～ {log.X[b]:G8} {log.Suffix}     N={n}    除外={xs.LowerBound(b + 1) - xs.LowerBound(a) - n}     {extra}", 10, 8);
         Label(frequency ? "度数 [件]" : ys.Name, 10, 30);
         const int left = 84, top = 52;
         int width = Width - left - 45, height = Height - top - 66;
@@ -175,8 +175,8 @@ class DistributionView : Control
                 {
                     bool hot = Plot.Highlight is { } hit && i >= hit.Start && i <= hit.End;
                     if (hot != selected || !Valid(i)) continue;
-                    float px = left + width * (constant ? .5f : (float)((xs.Values[i] - xmin) / (xmax - xmin)));
-                    float py = top + height * (ymin == ymax ? .5f : (float)((ymax - ys.Values[i]) / (ymax - ymin)));
+                    float px = left + width * (constant ? .5f : (float)((xs.Exact(i) - xmin) / (xmax - xmin)));
+                    float py = top + height * (ymin == ymax ? .5f : (float)((ymax - ys.At(i)) / (ymax - ymin)));
                     dots.Add((i, px, py));
                     g.FillEllipse(hot ? Brushes.DarkOrange : Brushes.MediumBlue, px - 2, py - 2, 4, 4);
                 }

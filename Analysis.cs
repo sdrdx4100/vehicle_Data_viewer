@@ -66,7 +66,7 @@ partial class Viewer
         if (plot.Data is not { } log) return;
         using var d = new SaveFileDialog { Filter = "CSV|*.csv", FileName = $"{Path.GetFileNameWithoutExtension(source)}_{suffix}.csv" };
         if (d.ShowDialog() != DialogResult.OK) return;
-        if (source is not (Log.Demo or Log.Demo64) && string.Equals(Path.GetFullPath(source), d.FileName, StringComparison.OrdinalIgnoreCase))
+        if (source is not (Log.Demo or Log.Demo64 or Log.DemoMdf) && string.Equals(Path.GetFullPath(source), d.FileName, StringComparison.OrdinalIgnoreCase))
         {
             MessageBox.Show("元のログとは別の保存先を指定してください。"); return;
         }
@@ -164,6 +164,7 @@ partial class Viewer
         }
         var time = Field("時刻列", log.Headers.Prepend("行番号を使う"), log.TimeColumn + 1);
         var unit = Field("数値時刻の単位", ["自動（指定なしは秒）", "秒", "ミリ秒", "マイクロ秒"], log.Unit);
+        if (log.IsMdf) { time.Enabled = false; unit.Enabled = false; }
         var names = log.Signals.Select(s => s.Name).Prepend("指定なし").ToArray();
         var lat = Field("緯度（度）", names, route.Lat + 1);
         var lon = Field("経度（度）", names, route.Lon + 1);

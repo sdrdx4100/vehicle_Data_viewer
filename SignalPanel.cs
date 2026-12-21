@@ -104,7 +104,7 @@ partial class Viewer
         lastReading = plot.CursorRow;
         foreach (DataGridViewRow row in signals.Rows)
         {
-            double x = log.Signals[(int)row.Tag!].Values[lastReading];
+            double x = log.Signals[(int)row.Tag!].At(lastReading);
             row.Cells[2].Value = double.IsFinite(x) ? x.ToString("G6") : "—";
         }
     }
@@ -127,7 +127,8 @@ partial class Viewer
             int k = signals.Rows.Add(selected.Contains(i), i == pinned ? "◆ " + name : name, "");
             var row = signals.Rows[k];
             row.Tag = i;
-            row.Cells[1].ToolTipText = log.Signals[i].Column;
+            var s = log.Signals[i];
+            row.Cells[1].ToolTipText = $"{s.Column}  ({s.Values.Length:N0} 点) {s.Description}";
             if (i == focus) current = k;
         }
         if (current >= 0) signals.CurrentCell = signals[1, current];

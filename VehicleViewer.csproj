@@ -1,7 +1,7 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <Version>0.1.0</Version>
+    <Version>0.2.0</Version>
     <OutputType>WinExe</OutputType>
     <TargetFramework>net10.0-windows</TargetFramework>
     <Nullable>enable</Nullable>
@@ -18,6 +18,10 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <EmbeddedResource Include="demo.csv;demo64.csv" LogicalName="%(Filename)%(Extension)" />
+    <EmbeddedResource Include="demo.csv;demo64.csv;demo.mf4;Mdf4Net-LICENSE.txt" LogicalName="%(Filename)%(Extension)" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Mdf4Net" Version="0.5.0" />
   </ItemGroup>
 </Project>

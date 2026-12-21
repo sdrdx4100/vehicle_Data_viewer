@@ -176,7 +176,7 @@ sealed class Timeline : Control
             for (int i = 0; i < v.Length; i++)
             {
                 if (!double.IsFinite(v[i])) { prev = null; continue; }
-                var p = new PointF(Pixel(i), Height - 7 - (Height - 32) * (max == min ? .5f : (float)((v[i] - min) / (max - min))));
+                var p = new PointF(Pixel(signal.Row(i)), Height - 7 - (Height - 32) * (max == min ? .5f : (float)((v[i] - min) / (max - min))));
                 if (prev is { } last) canvas.DrawLine(line, last, p);
                 prev = p;
             }

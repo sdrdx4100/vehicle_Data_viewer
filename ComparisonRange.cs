@@ -77,7 +77,7 @@ partial class Viewer
             var s = traces[n];
             int i = s.Nearest(time);
             var cells = legend.Rows[n].Cells;
-            cells[2].Value = i < 0 ? "—" : Format(s.Log.X[i]);
+            cells[2].Value = i < 0 ? "—" : Format(s.Times[i]);
             cells[3].Value = Format(s.Value(time));
             if (s.Side == 0) continue;
             var matching = traces.Where(t => t.Side == 0 && t.Signal.Name == s.Signal.Name).ToArray();

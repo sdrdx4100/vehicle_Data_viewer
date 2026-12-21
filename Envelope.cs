@@ -21,7 +21,8 @@
             if (last > first) indices.Add(last);
             first = -1;
         }
-        for (int i = left; i <= right; i++)
+        int end = signal.LowerBound(right + 1);
+        for (int i = signal.LowerBound(left); i < end; i++)
         {
             if (!double.IsFinite(v[i]))
             {
@@ -30,13 +31,13 @@
                 continue;
             }
             lo = Math.Min(lo, v[i]); hi = Math.Max(hi, v[i]); total += v[i]; count++;
-            int px = (int)Pixel(i);
+            int px = (int)Pixel(signal.Row(i));
             if (px != column) Finish(i - 1);
             if (first < 0) { first = min = max = i; column = px; }
             if (v[i] < v[min]) min = i;
             if (v[i] > v[max]) max = i;
         }
-        Finish(right);
+        Finish(end - 1);
         return envelopes[signal] = new(left, right, Span, lo, hi, total, count, indices.ToArray());
     }
 }

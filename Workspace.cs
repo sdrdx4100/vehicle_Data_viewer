@@ -46,7 +46,8 @@ partial class Viewer
             var s = log.Signals[i];
             double min = double.PositiveInfinity, max = double.NegativeInfinity, mean = 0, m2 = 0;
             int n = 0;
-            for (int j = a; j <= b; j++)
+            int first = s.LowerBound(a), end = s.LowerBound(b + 1);
+            for (int j = first; j < end; j++)
             {
                 double x = s.Values[j];
                 if (!double.IsFinite(x)) continue;
@@ -55,8 +56,8 @@ partial class Viewer
                 mean += delta / ++n;
                 m2 += delta * (x - mean);
             }
-            var cursor = s.Values[plot.CursorRow];
-            int r = stats.Rows.Add(s.Name, double.IsFinite(cursor) ? cursor : DBNull.Value, n == 0 ? DBNull.Value : min, n == 0 ? DBNull.Value : max, n == 0 ? DBNull.Value : mean, n == 0 ? DBNull.Value : Math.Sqrt(m2 / n), (double)n, (double)(b - a + 1 - n));
+            var cursor = s.At(plot.CursorRow);
+            int r = stats.Rows.Add(s.Name, double.IsFinite(cursor) ? cursor : DBNull.Value, n == 0 ? DBNull.Value : min, n == 0 ? DBNull.Value : max, n == 0 ? DBNull.Value : mean, n == 0 ? DBNull.Value : Math.Sqrt(m2 / n), (double)n, (double)(end - first - n));
             stats.Rows[r].Tag = i;
         }
     }
@@ -79,6 +80,7 @@ partial class Viewer
         Item(file, "2ログ比較サンプル", Keys.None, CompareDemo);
         Item(file, "比較ログを開く", Keys.Control | Keys.Shift | Keys.O, ChooseSecond);
         Item(file, "計測ログを開く", Keys.Control | Keys.O, Choose);
+        Item(file, "MF4 サンプル", Keys.None, () => OpenLog(Log.DemoMdf));
         Item(file, "64信号サンプル", Keys.None, () => OpenLog(demo64));
         Item(file, "サンプル走行", Keys.None, () => OpenLog(demo));
         Item(file, "選択イベントを保存", Keys.Control | Keys.E, SaveWindow);
@@ -105,6 +107,11 @@ partial class Viewer
             Item(view, tabs.TabPages[i].Text.Trim(), Keys.Control | (Keys)((int)Keys.D1 + i), () => tabs.SelectedIndex = index);
         }
         Item(view, "全範囲", Keys.F5, Full);
+        Item(Group("ヘルプ(&H)"), "Mdf4Net ライセンス", Keys.None, () =>
+        {
+            using var reader = new StreamReader(typeof(Log).Assembly.GetManifestResourceStream("Mdf4Net-LICENSE.txt")!);
+            MessageBox.Show(this, reader.ReadToEnd(), "Mdf4Net 0.5.0");
+        });
         return menu;
     }
     void Full()

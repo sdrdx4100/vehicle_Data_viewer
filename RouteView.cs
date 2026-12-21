@@ -46,8 +46,8 @@ class RouteView : Control
         TextAt($"走行軌跡    北 ↑     {log.X[a]:0.###} ～ {log.X[b]:0.###} {log.Suffix}     ｜ 緑：開始   灰：終了   赤：選択位置   橙：条件成立", 12);
         if (Lat >= 0 && Lon >= 0)
         {
-            var lat = log.Signals[Lat].Values;
-            var lon = log.Signals[Lon].Values;
+            var lat = log.Signals[Lat];
+            var lon = log.Signals[Lon];
             bool Valid(int i) => Math.Abs(lat[i]) <= 90 && Math.Abs(lon[i]) <= 180;
             var points = Enumerable.Range(a, b - a + 1).Where(Valid).ToArray();
             if (points.Length > 0)
@@ -64,8 +64,8 @@ class RouteView : Control
         }
         else TextAt("「列設定」で緯度と経度を指定してください。", 65);
         if (Alt < 0) return;
-        var h = log.Signals[Alt].Values;
-        var valid = h.Skip(a).Take(b - a + 1).Where(double.IsFinite).ToArray();
+        var h = log.Signals[Alt];
+        var valid = h.Values.Skip(h.LowerBound(a)).Take(h.LowerBound(b + 1) - h.LowerBound(a)).Where(double.IsFinite).ToArray();
         if (valid.Length == 0) { TextAt("高度データがありません。", split + 5); return; }
         double min = valid.Min(), max = valid.Max();
         TextAt($"{log.Signals[Alt].Name}     最低 {min:G6}    最高 {max:G6}    高低差 {max - min:G6}    選択位置 {h[c]:G6}", split + 5);

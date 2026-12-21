@@ -21,7 +21,7 @@
     }
 }
 
-record Signal(string Name, double[] Values)
+partial record Signal(string Name, double[] Values)
 {
     public Signal? Original { get; init; }
     public string Column => Original?.Name ?? Name;
@@ -31,7 +31,7 @@ record Signal(string Name, double[] Values)
         if (profile == null) return raw;
         var values = profile.Scale == 1 && profile.Offset == 0 && profile.Invalid == null ?
             raw.Values : Array.ConvertAll(raw.Values, profile.ConvertValue);
-        return new(profile.DisplayName, values) { Original = raw };
+        return new(profile.DisplayName, values) { Original = raw, Clock = raw.Clock, Description = raw.Description };
     }
 }
 

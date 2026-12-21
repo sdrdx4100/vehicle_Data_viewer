@@ -4,10 +4,11 @@ namespace VehicleViewer;
 
 record SourceSignal(Log Log, int Index, int Side, Color Ink, double Offset)
 {
+    public double[] Times => Signal.Clock?.Times ?? Log.X;
     public Signal Signal => Log.Signals[Index];
     public int Nearest(double time)
     {
-        var x = Log.X;
+        var x = Times;
         double t = time - Offset;
         if (t < x[0] - 1e-9 || t > x[^1] + 1e-9) return -1;
         int k = Array.BinarySearch(x, t);
@@ -18,7 +19,7 @@ record SourceSignal(Log Log, int Index, int Side, Color Ink, double Offset)
     public double Value(double t) => Nearest(t) is int i && i >= 0 ? Signal.Values[i] : double.NaN;
     public (int first, int end) Bounds(double start, double end)
     {
-        var x = Log.X;
+        var x = Times;
         int Lower(double val, bool after)
         {
             int a = 0, b = x.Length;
@@ -140,14 +141,14 @@ class ComparePlot : Control
                 double v = s.Signal.Values[i];
                 if (!double.IsFinite(v)) { Flush(); continue; }
                 any = true;
-                points.Add(new(X(s.Log.X[i] + s.Offset), Y(v)));
+                points.Add(new(X(s.Times[i] + s.Offset), Y(v)));
             }
             Flush();
             int index = s.Nearest(CursorX);
             if (index >= first && index < end && double.IsFinite(s.Signal.Values[index]))
             {
                 using var brush = new SolidBrush(s.Ink);
-                g.FillEllipse(brush, X(s.Log.X[index] + s.Offset) - 3, Y(s.Signal.Values[index]) - 3, 6, 6);
+                g.FillEllipse(brush, X(s.Times[index] + s.Offset) - 3, Y(s.Signal.Values[index]) - 3, 6, 6);
             }
         }
         if (!any) g.DrawString(Lines.Length == 0 ? "左の一覧で信号を選択" : "表示範囲に有効なデータがありません", Font, Brushes.Gray, LeftPad + 12, TopPad + 10);

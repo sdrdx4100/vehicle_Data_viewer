@@ -6,6 +6,13 @@ record Threshold(string Signal, string Op, double Value);
 record LayoutSpec(int Version, string? Time, int Unit, string? Latitude, string? Longitude, string? Altitude,
     string[] Visible, string[] Steps, Threshold[] Conditions, bool All, double Before, double After, double Duration)
 {
+    public string[]? MdfChannels { get; init; }
+    public Log ReadForBatch(string path)
+    {
+        if (!Log.IsMeasurement(path) || MdfChannels == null) return Log.Read(path);
+        var wanted = MdfChannels.ToHashSet(StringComparer.Ordinal);
+        return MdfReader.Read(path, names => names.Select(wanted.Contains).ToArray());
+    }
     public SignalProfile[] Profiles { get; init; } = [];
     public SignalSet[] Groups { get; init; } = [];
     public string? Pinned { get; init; }
@@ -30,6 +37,7 @@ record LayoutSpec(int Version, string? Time, int Unit, string? Latitude, string?
             time = Array.IndexOf(input.Headers, Time);
             if (time < 0 || input.Headers.Count(h => h == Time) != 1) throw new InvalidDataException($"時刻列が未検出または重複しています。 {Time}");
         }
+        if (input.IsMdf && (time != 0 || Unit != 0)) throw new InvalidDataException("MF4 の時刻軸は固定です。MF4 で保存した解析設定を使用してください。");
         var log = input.TimeColumn == time && input.Unit == Unit ? input : Log.Create(input.Headers, input.Rows, time, Unit);
         log = log.WithProfiles(Profiles);
         List<Rule> rules = [];
@@ -56,6 +64,7 @@ partial class Viewer
             query?.Rules.Select(r => new Threshold(Name(r.Index)!, r.Op, r.Value)).ToArray() ?? [],
             query?.All ?? true, query?.Before ?? 0, query?.After ?? 0, query?.Duration ?? 0)
         {
+            MdfChannels = log.IsMdf ? log.Signals.Select(s => s.Column).ToArray() : null,
             Profiles = log.Profiles,
             Groups = sets.ToArray(),
             Pinned = Name(pinned),

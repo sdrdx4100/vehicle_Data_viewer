@@ -80,7 +80,7 @@ partial class Viewer : Form
         raw.Controls.Add(table);
         tabs.TabPages.Add(raw);
 
-        table.CellValueNeeded += (_, e) => { if (plot.Data is { } log) e.Value = log.Rows[e.RowIndex][e.ColumnIndex]; };
+        table.CellValueNeeded += (_, e) => { if (plot.Data is { } log) e.Value = log.Cell(e.RowIndex, e.ColumnIndex); };
         var gps = new TabPage("  GPS・標高  ");
         route.Plot = plot;
         gps.Controls.Add(route);
@@ -142,7 +142,7 @@ partial class Viewer : Form
 
     void Choose()
     {
-        using var dialog = new OpenFileDialog { Multiselect = true, Title = "計測ログを開く（2ファイル選択で比較）", Filter = "走行ログ|*.csv;*.tsv;*.txt|すべてのファイル|*.*" };
+        using var dialog = new OpenFileDialog { Multiselect = true, Title = "計測ログを開く（2ファイル選択で比較）", Filter = Log.FileFilter };
         if (dialog.ShowDialog() == DialogResult.OK) OpenFiles(dialog.FileNames);
     }
 
@@ -152,12 +152,13 @@ partial class Viewer : Form
         if (paths.Length != 2) { MessageBox.Show(this, "比較は2ファイルを指定してください。"); return; }
         try
         {
-            var a = Log.Read(paths[0]); var b = Log.Read(paths[1]);
+            var a = ReadInteractive(paths[0]); var b = ReadInteractive(paths[1]);
             if (a.Suffix != b.Suffix) throw new InvalidDataException("横軸が秒と行番号に分かれています。時刻列を確認してください。");
             Install(a, paths[0]);
             tabs.SelectedTab = comparison;
             SetSecond(b, paths[1]);
         }
+        catch (OperationCanceledException) { }
         catch (Exception ex) { MessageBox.Show(this, ex.Message, "波形比較"); }
     }
 
@@ -174,9 +175,10 @@ partial class Viewer : Form
         loading = true;
         try
         {
-            Install(Log.Read(path), path);
+            Install(ReadInteractive(path), path);
             if (string.Equals(path, demo64, StringComparison.OrdinalIgnoreCase)) ShowDemo64();
         }
+        catch (OperationCanceledException) { }
         catch (Exception ex) { MessageBox.Show(this, ex.Message, "読み込みエラー", MessageBoxButtons.OK, MessageBoxIcon.Warning); }
         finally { loading = false; }
     }
@@ -199,7 +201,7 @@ partial class Viewer : Form
             plot.ResetRange();
             foreach (var h in log.Headers)
                 table.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = h, Width = 178, SortMode = DataGridViewColumnSortMode.NotSortable });
-            table.RowCount = log.Rows.Count;
+            table.RowCount = log.X.Length;
             selected.Clear();
             selected.AddRange(Enumerable.Range(0, Math.Min(3, log.Signals.Count)));
             onlyChecked.Checked = false;
@@ -211,7 +213,8 @@ partial class Viewer : Form
                     plot.Steps.Add(i);
             FilterSignals(0);
             RefreshSignals();
-            info.Text = $"{(path == demo64 ? "64信号サンプル（架空データ）" : path == demo ? "サンプル走行（架空データ）" : Path.GetFileName(path))}     |     {log.Rows.Count:N0} 行     |     {log.Signals.Count} 項目     |     横軸    {log.Axis}";
+            info.Text = $"{(path == demo64 ? "64信号サンプル（架空データ）" : path == demo ? "サンプル走行（架空データ）" : Path.GetFileName(path))}     |     {log.X.Length:N0} 行     |     {log.Signals.Count} 項目     |     横軸    {log.Axis}";
+            if (log.IsMdf) info.Text = $"MDF {log.MdfVersion}  |  {log.Signals.Count} 信号  |  {log.X.Length:N0} 時刻  |  秒・前値保持  |  対象外 {log.Excluded}";
             route.Detect();
             ShowHits();
         }
