@@ -1,0 +1,228 @@
+﻿namespace VehicleViewer;
+
+partial class Viewer : Form
+{
+    readonly TraceView plot = new() { Dock = DockStyle.Fill };
+    readonly Label info = new() { Dock = DockStyle.Fill, BorderStyle = BorderStyle.FixedSingle, AutoEllipsis = true, TextAlign = ContentAlignment.MiddleLeft };
+    readonly DataGridView table = Grid();
+    static readonly Color Face = Color.FromArgb(235, 241, 248);
+    readonly TabControl tabs = new() { Dock = DockStyle.Fill };
+    readonly TabPage chart = new("  波形モニター  ") { BackColor = Color.White };
+    readonly string demo64 = Path.Combine(AppContext.BaseDirectory, "demo64.csv");
+    readonly string demo = Path.Combine(AppContext.BaseDirectory, "demo.csv");
+    bool loading;
+
+    public Viewer()
+    {
+        Text = "Vehicle Data Viewer";
+        Font = new Font("Meiryo UI", 9);
+        ForeColor = Color.FromArgb(32, 54, 80);
+        BackColor = Face;
+        Size = new(1300, 850);
+        MinimumSize = new(1040, 680);
+        StartPosition = FormStartPosition.CenterScreen;
+        table.VirtualMode = true;
+        table.MultiSelect = false;
+        var bar = new ToolStrip { Dock = DockStyle.Top, GripStyle = ToolStripGripStyle.Hidden, Font = Font, Padding = new(5, 3, 4, 3), RenderMode = ToolStripRenderMode.System, BackColor = Color.FromArgb(216, 230, 245) };
+        void Command(string title, Action execute, string tip)
+        {
+            var b = new ToolStripButton(title) { ToolTipText = tip, Padding = new(5, 3, 5, 3) };
+            b.Click += (_, _) => execute();
+            bar.Items.Add(b);
+        }
+        void Separator() => bar.Items.Add(new ToolStripSeparator());
+        Command("開く...", Choose, "計測ログを開く  Ctrl+O");
+        Command("設定読込", () => ConfigFile(false), "Ctrl+L");
+        Command("設定保存", () => ConfigFile(true), "Ctrl+S");
+        Command("信号設定", () => EditSignal(), "表示名・単位・変換式・無効値  Ctrl+I");
+        Command("列設定", Configure, "時刻・緯度・経度・標高");
+        Separator();
+        Command("波形比較", () => tabs.SelectedTab = comparison, "Ctrl+8");
+        Command("一括解析...", StartBatch, "Ctrl+B");
+        Separator();
+        Command("◀ 前点", () => MoveCursor(-1), "F7");
+        Command("次点 ▶", () => MoveCursor(1), "F8");
+        Command("A 設定", Pin, "基準点を固定  F6");
+        Command("A 解除", () => plot.SetReference(null), "Shift+F6");
+        Command("A–B 拡大", ZoomMeasurement, "F9");
+        Command("A–B 出力", SaveMeasurement, "Ctrl+Shift+E");
+        var body = new Panel { Dock = DockStyle.Fill, Padding = new(3, 0, 3, 2) };
+        Controls.Add(body);
+        Controls.Add(bar);
+        var sidebar = new Panel { Dock = DockStyle.Fill, Padding = new(1) };
+        BuildSignalPanel(sidebar);
+        var split = new SplitContainer { Dock = DockStyle.Fill, Size = new(1250, 640), SplitterDistance = 302, FixedPanel = FixedPanel.Panel1, Panel1MinSize = 286, Panel2MinSize = 480, SplitterWidth = 4 };
+        sidebar.Dock = DockStyle.Fill;
+        split.Panel1.Controls.Add(sidebar);
+        split.Panel2.Controls.Add(tabs);
+        body.Controls.Add(split);
+
+        var searchBar = SearchBar();
+        body.Controls.Add(searchBar);
+        var status = new Panel { Dock = DockStyle.Bottom, Height = 23, Padding = new(0, 2, 0, 0) };
+        var pos = new Label { Dock = DockStyle.Right, Width = 225, BorderStyle = BorderStyle.FixedSingle, TextAlign = ContentAlignment.MiddleLeft };
+        var range = new Label { Dock = DockStyle.Right, Width = 240, BorderStyle = BorderStyle.FixedSingle, TextAlign = ContentAlignment.MiddleLeft };
+        status.Controls.Add(info);
+        status.Controls.Add(pos);
+        status.Controls.Add(range);
+        body.Controls.Add(status);
+        void Sync()
+        {
+            if (plot.Data is not { } data) return;
+            pos.Text = $" REC  {plot.CursorRow + 1:N0}    X = {data.X[plot.CursorRow]:G10} {data.Suffix}";
+            range.Text = $" RANGE  {data.X[plot.LeftIndex]:G8} - {data.X[plot.RightIndex]:G8} {data.Suffix}";
+        }
+        plot.Invalidated += (_, _) => Sync();
+        tabs.SelectedIndexChanged += (_, _) => Sync();
+        tabs.TabPages.Add(chart);
+        BuildScope();
+        var raw = new TabPage("  データ表  ");
+        raw.Controls.Add(table);
+        tabs.TabPages.Add(raw);
+
+        table.CellValueNeeded += (_, e) => { if (plot.Data is { } log) e.Value = log.Rows[e.RowIndex][e.ColumnIndex]; };
+        var gps = new TabPage("  GPS・標高  ");
+        route.Plot = plot;
+        gps.Controls.Add(route);
+        tabs.TabPages.Add(gps);
+        ToolsPanel(sidebar);
+        SetupCharts();
+        SetupComparison(split, searchBar, status);
+        MainMenuStrip = Commands();
+        Controls.Add(MainMenuStrip);
+        tabs.Deselecting += (_, e) =>
+        {
+            if (!loading && e.TabPage == raw && table.CurrentCell is { } c)
+            {
+                if (c.RowIndex < plot.LeftIndex || c.RowIndex > plot.RightIndex) plot.ResetRange();
+                plot.CursorRow = c.RowIndex;
+                plot.Invalidate();
+            }
+        };
+        tabs.SelectedIndexChanged += (_, _) =>
+        {
+            if (tabs.SelectedTab == raw && plot.Data != null) table.CurrentCell = table[0, plot.CursorRow];
+            route.Invalidate();
+            if (tabs.SelectedTab == summary) Statistics();
+        };
+        KeyPreview = true;
+        KeyDown += (_, e) =>
+        {
+            if (e.KeyCode == Keys.F7 || e.KeyCode == Keys.F8)
+            {
+                MoveCursor(e.KeyCode == Keys.F7 ? -1 : 1);
+                e.SuppressKeyPress = true;
+            }
+        };
+        AllowDrop = true;
+        DragEnter += (_, e) => { if (e.Data?.GetDataPresent(DataFormats.FileDrop) == true) e.Effect = DragDropEffects.Copy; };
+        DragDrop += (_, e) => { if (e.Data?.GetData(DataFormats.FileDrop) is string[] files) OpenFiles(files); };
+        Shown += (_, _) =>
+        {
+            var args = Environment.GetCommandLineArgs().Skip(1).Where(s => s != "--self-test").ToArray();
+            if (args is ["--compare-demo"]) CompareDemo();
+            else if (args.Length == 0) OpenLog(demo);
+            else OpenFiles(args);
+        };
+    }
+
+    void MoveCursor(int delta)
+    {
+        if (plot.Data == null) return;
+        if (tabs.SelectedTab == comparison && firstLog.Log is { } log)
+        {
+            int k = plot.Nearest(pointer);
+            Position(log.X[Math.Clamp(k + delta, 0, log.X.Length - 1)]);
+            return;
+        }
+        tabs.SelectedIndex = 0;
+        plot.CursorRow = Math.Clamp(plot.CursorRow + delta, plot.LeftIndex, plot.RightIndex);
+        plot.Invalidate();
+    }
+
+    void Choose()
+    {
+        using var dialog = new OpenFileDialog { Multiselect = true, Title = "計測ログを開く（2ファイル選択で比較）", Filter = "走行ログ|*.csv;*.tsv;*.txt|すべてのファイル|*.*" };
+        if (dialog.ShowDialog() == DialogResult.OK) OpenFiles(dialog.FileNames);
+    }
+
+    void OpenFiles(string[] paths)
+    {
+        if (paths.Length == 1) { OpenLog(paths[0]); return; }
+        if (paths.Length != 2) { MessageBox.Show(this, "比較は2ファイルを指定してください。"); return; }
+        try
+        {
+            var a = Log.Read(paths[0]); var b = Log.Read(paths[1]);
+            if (a.Suffix != b.Suffix) throw new InvalidDataException("横軸が秒と行番号に分かれています。時刻列を確認してください。");
+            Install(a, paths[0]);
+            tabs.SelectedTab = comparison;
+            SetSecond(b, paths[1]);
+        }
+        catch (Exception ex) { MessageBox.Show(this, ex.Message, "波形比較"); }
+    }
+
+    void RefreshSignals()
+    {
+        PageChannels();
+        plot.MinimumSize = new(0, plot.Channels.Length * laneHeight + 45);
+        plot.Height = Math.Max(plot.MinimumSize.Height, plot.Parent!.ClientSize.Height);
+        plot.Invalidate();
+    }
+
+    void OpenLog(string path)
+    {
+        loading = true;
+        try
+        {
+            Install(Log.Read(path), path);
+            if (string.Equals(path, demo64, StringComparison.OrdinalIgnoreCase)) ShowDemo64();
+        }
+        catch (Exception ex) { MessageBox.Show(this, ex.Message, "読み込みエラー", MessageBoxButtons.OK, MessageBoxIcon.Warning); }
+        finally { loading = false; }
+    }
+
+    void Install(Log log, string path)
+    {
+        loading = true;
+        try
+        {
+            Text = $"Vehicle Data Viewer - [{Path.GetFileName(path)}]";
+            find.Clear(); find.BackColor = Color.White;
+            source = path;
+            query = null;
+            tabs.SelectedIndex = 0;
+            table.Columns.Clear();
+            plot.Reference = null;
+            plot.Data = log;
+            LoadAxes(log);
+            plot.CursorRow = 0;
+            plot.ResetRange();
+            foreach (var h in log.Headers)
+                table.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = h, Width = 178, SortMode = DataGridViewColumnSortMode.NotSortable });
+            table.RowCount = log.Rows.Count;
+            selected.Clear();
+            selected.AddRange(Enumerable.Range(0, Math.Min(3, log.Signals.Count)));
+            onlyChecked.Checked = false;
+            pinned = -1; page = 0;
+            SetMenu();
+            plot.Steps.Clear();
+            for (int i = 0; i < log.Signals.Count; i++)
+                if (System.Text.RegularExpressions.Regex.IsMatch(log.Signals[i].Name, "ギア|フラグ|状態|gear|flag|status|switch", System.Text.RegularExpressions.RegexOptions.IgnoreCase))
+                    plot.Steps.Add(i);
+            FilterSignals(0);
+            RefreshSignals();
+            info.Text = $"{(path == demo64 ? "64信号サンプル（架空データ）" : path == demo ? "サンプル走行（架空データ）" : Path.GetFileName(path))}     |     {log.Rows.Count:N0} 行     |     {log.Signals.Count} 項目     |     横軸    {log.Axis}";
+            route.Detect();
+            ShowHits();
+        }
+        finally { loading = false; }
+    }
+
+    [STAThread]
+    static void Main(string[] args)
+    {
+        ApplicationConfiguration.Initialize();
+        if (args is ["--self-test"]) { SelfTest(); return; }
+        Application.Run(new Viewer());
+    }
+}
