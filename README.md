@@ -6,10 +6,12 @@ Windows 用の走行ログ解析アプリです。CSV・TSV・MDF 3 / 4 の複�
 
 ## 起動
 
-1. Windows x64 の PC で [VehicleViewer.exe をダウンロード](https://github.com/sdrdx4100/vehicle_Data_viewer/releases/latest/download/VehicleViewer.exe)します。
+1. Windows x64 の PC で [VehicleViewer.exe（標準・.NET 8）をダウンロード](https://github.com/sdrdx4100/vehicle_Data_viewer/releases/latest/download/VehicleViewer.exe)します。
 2. 任意のフォルダーに保存して、ダブルクリックで起動します。
 
 .NET ランタイムとサンプルデータを同梱しています。インストーラーや追加の DLL は不要です。更新するときはアプリを終了し、[リリース一覧](https://github.com/sdrdx4100/vehicle_Data_viewer/releases)から新しい EXE を取得して置き換えます。配布ファイルは未署名です。
+
+[.NET 10 の単体 EXE](https://github.com/sdrdx4100/vehicle_Data_viewer/releases/latest/download/VehicleViewer-net10.exe) と [.NET 10 のフォルダー版 ZIP](https://github.com/sdrdx4100/vehicle_Data_viewer/releases/latest/download/VehicleViewer-net10-win-x64.zip) も同時に配布しています。.NET 10 で画面が開かない場合は標準版をお試しください。ZIP はランタイムごとに別のフォルダーに展開してください。
 
 最初に架空の走行ログが開きます。左の一覧で信号を選び、波形をクリックすると、その時点の値が各信号の「B 値」に並びます。横ドラッグで拡大、F5 で全範囲に戻せます。
 
@@ -20,7 +22,7 @@ Windows 用の走行ログ解析アプリです。CSV・TSV・MDF 3 / 4 の複�
 1. Windows が 64 ビット（x64）か確認してください。配布版は 32 ビット Windows では動作しません。
 2. [フォルダー版 ZIP](https://github.com/sdrdx4100/vehicle_Data_viewer/releases/latest/download/VehicleViewer-win-x64.zip) を PC 内の新しいフォルダーに「すべて展開」して、中の VehicleViewer.exe を起動します。DLL も一緒に置いてください。単体 EXE の起動時に必要な一時展開を省けます。
 3. 起動処理で例外を検出するとメッセージを表示し、直近のエラーを `%LOCALAPPDATA%\VehicleViewer\error.log` に保存します。アプリの処理に入る前に停止した場合などは記録されません。共有時はユーザー名やファイルパスを伏せてください。
-4. 診断版 ZIP には `Diagnose.cmd` が入っています。展開後にダブルクリックすると、Windows のバージョン、.NET ホストの警告・エラー、起動段階を画面に表示された一時ファイルに記録します。アプリが終了すると終了コードも表示します。画面が出ずに処理が続く場合は、表示されたログをメモ帳で開いてください。共有時は個人情報を伏せてください。
+4. 両方の ZIP には `Diagnose.cmd` が入っています。展開後にダブルクリックすると、Windows のバージョン、.NET ホストの警告・エラー、起動段階を画面に表示された一時ファイルに記録します。アプリが終了すると終了コードも表示します。画面が出ずに処理が続く場合は、表示されたログをメモ帳で開いてください。共有時は個人情報を伏せてください。
 5. ログがない場合、Win+R で `eventvwr.msc` を開き、「Windows ログ → Application」で起動時刻付近の VehicleViewer.exe に関するエラーを確認してください。会社の PC で実行が制限されている場合は管理者に確認してください。
 
 **[MDF の読み込み手順と対応範囲](#mdf-の読み込み)**
@@ -76,6 +78,8 @@ Windows 用の走行ログ解析アプリです。CSV・TSV・MDF 3 / 4 の複�
 時刻マスター付きの固定長数値信号が対象です。MDF 3.00、3.10、3.20、3.30、4.00、4.10、4.20 のテストデータで確認しています。MDF 2 以前、CAN 生フレームの復号、配列・文字列は対象外です。グループ内の時刻に欠損、重複、逆転がある場合は読み込みを中止します。選択信号は全期間をメモリに読み込むため、大きなファイルでは先に信号を絞ってください。
 
 MDF 3 は整数（最大 64 ビット）、IEEE 浮動小数点（32 / 64 ビット）の無変換・線形変換に対応します。ビッグエンディアンはバイト境界に揃った信号のみ対応します。変換テーブル、数式、文字列への変換などは対象外です。未対応の時刻マスターを持つグループも除外します。読み込み後に画面の「対象外」件数を確認してください。数値は倍精度で扱うため、大きな整数では精度が落ちる場合があります。
+
+標準版では Mdf4Net の依存パッケージ Microsoft.Bcl.AsyncInterfaces 11.0.1 が .NET 8 をサポート対象に含めていません。MDF 読み込みで問題があれば .NET 10 版もお試しください。
 
 MDF 4 の読み込みには [Mdf4Net 0.5.0](https://www.nuget.org/packages/Mdf4Net/0.5.0) を使用しています。[MIT ライセンス](Mdf4Net-LICENSE.txt) はアプリの「ヘルプ」からも確認できます。
 
@@ -232,25 +236,16 @@ dotnet run -c Release
 
 すでにダウンロードしている場合は、`VehicleViewer.csproj` があるフォルダーで `dotnet run -c Release` を実行します。ビルド後は `bin\Release\net10.0-windows\VehicleViewer.exe` から起動できます。
 
-配布用の単体 EXE を生成する場合は、次のコマンドを実行します。
+開発時は .NET 10 が既定です。標準配布版（.NET 8）と .NET 10 版の単体 EXE は次のコマンドで生成します。
 
 ```powershell
-dotnet publish -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o bin/portable
+dotnet publish -c Release -r win-x64 --self-contained true -p:CompatibilityBuild=true -p:PublishSingleFile=true -o bin/portable8
+dotnet publish -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o bin/portable10
 ```
 
-配布対象は `bin\portable\VehicleViewer.exe` です。
+フォルダー版は `-p:PublishSingleFile=true` を外し、別の出力先を指定してください。
 
-フォルダー版は `dotnet publish -c Release -r win-x64 --self-contained true -o bin/folder` で生成し、出力フォルダーの中身をすべて ZIP に入れて配布します。
-
-### 起動の切り分け用ビルド
-
-.NET 10 SDK で次を実行すると、.NET 8 を同梱した試験版を別フォルダーに生成できます。
-
-```powershell
-dotnet publish -c Release -r win-x64 --self-contained true -p:CompatibilityBuild=true -o bin/test8
-```
-
-通常版と試験版のファイルは混ぜずに、それぞれの `Diagnose.cmd` から起動してください。試験版では Mdf4Net が依存する Microsoft.Bcl.AsyncInterfaces 11.0.1 のサポート対象に .NET 8 が含まれません。起動確認には同梱のサンプル CSV を使用してください。
+正式版の公開時は VehicleViewer.csproj の Version と RELEASE.md を更新し、対応するタグ（例 `v0.3.6`）をプッシュします。GitHub Actions が両方の単体 EXE と ZIP 展開版でセルフテストを実行し、すべて成功すると配布ファイルと SHA256SUMS.txt を同時に公開します。
 
 ## 動作確認
 

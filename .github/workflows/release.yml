@@ -1,0 +1,59 @@
+name: Windows release
+on:
+  push:
+    tags: ['v[0-9]+.[0-9]+.[0-9]+']
+    branches: ["release/v*"]
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+      - name: Build and test both distributions on each runtime
+        shell: pwsh
+        run: |
+          $version = ([xml](Get-Content VehicleViewer.csproj -Raw)).Project.PropertyGroup[0].Version
+          if ($env:GITHUB_REF_TYPE -eq "tag" -and $env:GITHUB_REF_NAME -ne "v$version") { throw "Tag and project version differ" }
+          New-Item -ItemType Directory dist
+          foreach ($v in 8,10) {
+            $compat = ($v -eq 8).ToString()
+            $name = if ($v -eq 8) { 'VehicleViewer' } else { 'VehicleViewer-net10' }
+            foreach ($single in 'false','true') {
+              $dir = "bin/pack-$v-$single"
+              dotnet publish -c Release -r win-x64 --self-contained true -p:CompatibilityBuild=$compat -p:PublishSingleFile=$single -o $dir
+              if ($LASTEXITCODE) { throw "Publish failed" }
+              if ($single -eq 'true') {
+                $exe = "dist/$name.exe"
+                Copy-Item "$dir/VehicleViewer.exe" $exe
+              } else {
+                $config = Get-Content "$dir/VehicleViewer.runtimeconfig.json" -Raw | ConvertFrom-Json
+                if ($config.runtimeOptions.tfm -ne "net$v.0") { throw "Wrong runtime" }
+                if (!(Test-Path "$dir/Diagnose.cmd")) { throw "Missing diagnostics" }
+                Compress-Archive -Path "$dir/*" -DestinationPath "dist/$name-win-x64.zip"
+                Expand-Archive "dist/$name-win-x64.zip" -DestinationPath "bin/check-$v"
+                $exe = "bin/check-$v/VehicleViewer.exe"
+              }
+              Write-Host "Testing $exe"
+              $p = Start-Process $exe -ArgumentList '--self-test' -PassThru -RedirectStandardError test-errors.txt
+              if (!$p.WaitForExit(120000)) { $p.Kill(); throw "Self-test timeout" }
+              if ($p.ExitCode -ne 0) { Get-Content test-errors.txt; throw "Self-test failed ($($p.ExitCode))" }
+            }
+          }
+          Get-ChildItem dist -File | ForEach-Object {
+            (Get-FileHash $_.FullName).Hash.ToLower() + '  ' + $_.Name
+          } | Set-Content dist/SHA256SUMS.txt -Encoding ascii
+      - name: Release all verified files together
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: pwsh
+        run: |
+          $files = (Get-ChildItem dist -File).FullName
+          gh release create $env:GITHUB_REF_NAME --verify-tag --title "Vehicle Data Viewer $env:GITHUB_REF_NAME — .NET 8 / .NET 10" --notes-file RELEASE.md @files
