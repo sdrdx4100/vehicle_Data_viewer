@@ -239,14 +239,21 @@ partial class Viewer : Form
     {
         bool testing = args is ["--self-test"];
         string stage = "Windows Forms の初期化";
+        void Report(string current)
+        {
+            stage = current;
+            if (Environment.GetEnvironmentVariable("VEHICLEVIEWER_DIAGNOSTICS") == "1")
+                Console.Error.WriteLine($"{DateTimeOffset.Now:O} {current}");
+        }
         try
         {
+            Report(stage);
             ApplicationConfiguration.Initialize();
             if (testing) { SelfTest(); return 0; }
-            stage = "メイン画面の作成";
+            Report("メイン画面の作成");
             using var viewer = new Viewer();
-            stage = "メイン画面の表示";
-            viewer.Shown += (_, _) => stage = "アプリの実行";
+            Report("メイン画面の表示");
+            viewer.Shown += (_, _) => Report("アプリの実行");
             Application.Run(viewer);
             return 0;
         }

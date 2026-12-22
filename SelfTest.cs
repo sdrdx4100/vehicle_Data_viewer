@@ -138,7 +138,7 @@ partial class Viewer
             var spec = v.Snapshot();
             spec.Save(file);
             var saved = LayoutSpec.Read(file);
-            var reversed = Log.Create(log.Headers.Reverse().ToArray(), log.Rows.Select(r => r.Reverse().ToArray()).ToList());
+            var reversed = Log.Create(Enumerable.Reverse(log.Headers).ToArray(), log.Rows.Select(r => Enumerable.Reverse(r).ToArray()).ToList());
             v.ApplySpec(saved, reversed, v.demo);
             Check(v.hits.Count == 2 && v.route.Alt == 1 && v.plot.Steps.Contains(0), "column mapping");
             Check(v.ySignal.SelectedIndex == 0 && v.frequencySignal.SelectedIndex == 0 && v.bins.Value == 33, "chart settings");

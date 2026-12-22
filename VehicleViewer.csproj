@@ -1,10 +1,12 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <Version>0.3.5</Version>
+    <Version>0.3.6-rc.1</Version>
     <ApplicationIcon>VehicleViewer.ico</ApplicationIcon>
     <OutputType>WinExe</OutputType>
     <TargetFramework>net10.0-windows</TargetFramework>
+    <TargetFramework Condition="'$(CompatibilityBuild)' == 'true'">net8.0-windows</TargetFramework>
+    <LangVersion>14.0</LangVersion>
     <Nullable>enable</Nullable>
     <ApplicationVisualStyles>true</ApplicationVisualStyles>
     <UseWindowsForms>true</UseWindowsForms>
@@ -13,6 +15,7 @@
 
   <PropertyGroup Condition="'$(SelfContained)' == 'true'">
     <RuntimeFrameworkVersion>10.0.16</RuntimeFrameworkVersion>
+    <RuntimeFrameworkVersion Condition="'$(CompatibilityBuild)' == 'true'">8.0.34</RuntimeFrameworkVersion>
     <DebugType>embedded</DebugType>
   </PropertyGroup>
 
@@ -27,6 +30,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <None Update="Diagnose.cmd" CopyToPublishDirectory="PreserveNewest" Condition="'$(PublishSingleFile)' != 'true'" />
     <PackageReference Include="Mdf4Net" Version="0.5.0" />
   </ItemGroup>
 </Project>
