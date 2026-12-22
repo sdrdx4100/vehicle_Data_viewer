@@ -1,0 +1,44 @@
+name: Publish Vehicle Viewer v0.3.6-rc.1
+on:
+  push:
+    branches: [publish/v0.3.6-rc.1]
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 08b62d2274b2f31cd232b528c3b8bd7b4c980f1b
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Package both runtimes
+        shell: pwsh
+        run: |
+          foreach ($v in 8,10) {
+            $compat = ($v -eq 8).ToString()
+            dotnet publish -c Release -r win-x64 --self-contained true -p:CompatibilityBuild=$compat -o bin/rc$v
+            if ($LASTEXITCODE) { throw "Build failed" }
+            if (!(Test-Path "bin/rc$v/Diagnose.cmd")) { throw "Missing diagnostics" }
+            $zip = "VehicleViewer-v0.3.6-rc.1-net$v-x64.zip"
+            Compress-Archive -Path "bin/rc$v/*" -DestinationPath $zip
+            (Get-FileHash $zip).Hash.ToLower() + "  " + $zip | Add-Content SHA256SUMS.txt -Encoding ascii
+          }
+      - name: Publish prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: pwsh
+        run: |
+          @'
+          Windows 10 21H2で画面が開かない事象を調べるための試験版です。実機での解消は未確認です。
+          
+          - net10-x64 は通常の .NET 10 に起動診断を追加しています。
+          - net8-x64 は .NET 8 での起動を試すための版です。Mdf4Net が依存する Microsoft.Bcl.AsyncInterfaces 11.0.1 のサポート対象外のため、同梱サンプルでの起動確認にご利用ください。
+          
+          どちらも Windows x64 用で、ランタイム同梱、未署名です。別々のフォルダーにすべて展開し、Diagnose.cmd を実行すると、起動段階と終了コードを記録できます。ログを共有する際はユーザー名やパスを伏せてください。
+          '@ | Set-Content release-notes.md
+          gh release create v0.3.6-rc.1 --target 08b62d2274b2f31cd232b528c3b8bd7b4c980f1b --prerelease --latest=false --title "Vehicle Data Viewer v0.3.6-rc.1 — Windows 起動診断版" --notes-file release-notes.md VehicleViewer-v0.3.6-rc.1-net8-x64.zip VehicleViewer-v0.3.6-rc.1-net10-x64.zip SHA256SUMS.txt
