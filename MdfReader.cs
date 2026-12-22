@@ -36,7 +36,7 @@ partial record Log
 {
     public const string Demo3 = "sample://demo.mdf";
     public const string DemoMdf = "sample://demo.mf4";
-    public const string FileFilter = "計測ログ|*.csv;*.tsv;*.txt;*.mf4;*.mdf;*.dat|ASAM MDF 3 / 4|*.mf4;*.mdf;*.dat|テキストログ|*.csv;*.tsv;*.txt|すべてのファイル|*.*";
+    public const string FileFilter = "計測ログ|*.csv;*.tsv;*.txt;*.xlsx;*.xls;*.xlsm;*.xlsb;*.mf4;*.mdf;*.dat|Excel|*.xlsx;*.xls;*.xlsm;*.xlsb|ASAM MDF 3 / 4|*.mf4;*.mdf;*.dat|テキストログ|*.csv;*.tsv;*.txt|すべてのファイル|*.*";
     public string? MdfVersion { get; init; }
     public bool IsMdf => MdfVersion != null;
     public int Excluded { get; init; }

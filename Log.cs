@@ -17,6 +17,7 @@ partial record Log(string[] Headers, List<string[]> Rows, double[] X, string Axi
     {
         if (IsMeasurement(path)) return MdfReader.Read(path);
         Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
+        if (IsExcel(path)) return ReadExcel(path);
         string content;
         if (path is Demo or Demo64)
         {
@@ -32,13 +33,14 @@ partial record Log(string[] Headers, List<string[]> Rows, double[] X, string Axi
         }
 
         using var reader = new TextFieldParser(new StringReader(content));
-        var first = content.Split('\n', 2)[0];
+        var first = new StringReader(content).ReadLine() ?? string.Empty;
         reader.SetDelimiters(new[] { ",", "\t", ";" }.MaxBy(s => first.Count(c => c == s[0]))!);
         var headers = reader.ReadFields() ?? throw new InvalidDataException("ファイルが空です。");
         var rows = new List<string[]>();
         while (!reader.EndOfData)
         {
-            var r = reader.ReadFields()!;
+            var r = reader.ReadFields();
+            if (r == null) break;
             if (r.Length != headers.Length)
                 throw new InvalidDataException($"データ {rows.Count + 1} 行目の列数が一致しません。");
             rows.Add(r);
@@ -52,40 +54,8 @@ partial record Log(string[] Headers, List<string[]> Rows, double[] X, string Axi
     public string Suffix => TimeColumn < 0 ? "行" : "秒";
     public static Log Create(string[] headers, List<string[]> rows, int? column = null, int unit = 0)
     {
-        int time = column ?? Array.FindIndex(headers, h => new[] { "time", "date", "elapsed", "経過時間", "秒", "時間", "時刻", "日時", "t [", "t(" }
-            .Any(prefix => h.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)) || h is "t" or "T");
-        double[] x = Enumerable.Range(1, rows.Count).Select(i => (double)i).ToArray();
-        string axis = "サンプル番号";
-        if (time >= 0)
-        {
-            var values = rows.Select(r => Number(r[time])).ToArray();
-            var name = headers[time].ToLowerInvariant();
-            double factor = unit switch
-            {
-                1 => 1,
-                2 => .001,
-                3 => .000001,
-                _ => name.Contains("ms") || name.Contains("ミリ秒") ? .001 :
-                   name.Contains("us") || name.Contains("µs") || name.Contains("μs") ? .000001 : 1
-            };
-            if (values.Any(double.IsNaN))
-            {
-                var dates = rows.Select(r => DateTimeOffset.TryParse(r[time], out var dt) ? dt : (DateTimeOffset?)null).ToArray();
-                values = dates.Select(d => (d - dates[0])?.TotalSeconds ?? double.NaN).ToArray();
-            }
-            else
-            {
-                double origin = values[0];
-                for (int i = 0; i < values.Length; i++) values[i] = (values[i] - origin) * factor;
-            }
-            if (values.All(double.IsFinite) && (values.Length == 1 || values[^1] > 0) && values.Zip(values.Skip(1)).All(p => p.First <= p.Second))
-            {
-                x = values;
-                axis = $"経過秒（{headers[time]} 起点）";
-            }
-            else if (column != null) throw new InvalidDataException("時刻には欠損のない昇順の数値または日時を指定してください。");
-            else { time = -1; axis = "サンプル番号（時刻列を要確認）"; }
-        }
+        if (rows.Count == 0) throw new InvalidDataException("データ行がありません。");
+        var (time, x, axis) = TimeAxis(headers, rows, column, unit);
         List<Signal> signals = [];
         for (int i = 0; i < headers.Length; i++)
         {

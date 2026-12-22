@@ -163,7 +163,7 @@ partial class Viewer
             return c;
         }
         var time = Field("時刻列", log.Headers.Prepend("行番号を使う"), log.TimeColumn + 1);
-        var unit = Field("数値時刻の単位", ["自動（指定なしは秒）", "秒", "ミリ秒", "マイクロ秒"], log.Unit);
+        var unit = Field("数値時刻の単位", ["自動（指定なしは秒）", "秒", "ミリ秒", "マイクロ秒", "ナノ秒", "Excel シリアル値（日）"], log.Unit);
         if (log.IsMdf) { time.Enabled = false; unit.Enabled = false; }
         var names = log.Signals.Select(s => s.Name).Prepend("指定なし").ToArray();
         var lat = Field("緯度（度）", names, route.Lat + 1);
@@ -175,7 +175,7 @@ partial class Viewer
             try
             {
                 var updated = time.SelectedIndex - 1 == log.TimeColumn && unit.SelectedIndex == log.Unit ? log :
-                    Log.Create(log.Headers, log.Rows, time.SelectedIndex - 1, unit.SelectedIndex).WithProfiles(log.Profiles);
+                    Log.Create(log.Headers, log.Rows, time.SelectedIndex - 1, unit.SelectedIndex).WithProfiles(log.Profiles) with { Sheet = log.Sheet };
                 int Map(ComboBox c) => c.SelectedIndex == 0 ? -1 : updated.Signals.FindIndex(s => s.Name == c.Text);
                 var ids = new[] { Map(lat), Map(lon), Map(alt) };
                 var used = ids.Where(i => i >= 0).Distinct().Count();

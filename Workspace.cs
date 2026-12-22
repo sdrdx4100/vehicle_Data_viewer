@@ -128,11 +128,13 @@ partial class Viewer
         }
         advanced.CheckedChanged += (_, _) => UpdateAdvanced();
         UpdateAdvanced();
-        Item(Group("ヘルプ(&H)"), "Mdf4Net ライセンス", Keys.None, () =>
-        {
-            using var reader = new StreamReader(typeof(Log).Assembly.GetManifestResourceStream("Mdf4Net-LICENSE.txt")!);
-            MessageBox.Show(this, reader.ReadToEnd(), "Mdf4Net 0.5.0");
-        });
+        var help = Group("ヘルプ(&H)");
+        foreach (string library in new[] { "Mdf4Net", "ExcelDataReader" })
+            Item(help, library + " ライセンス", Keys.None, () =>
+            {
+                using var reader = new StreamReader(typeof(Log).Assembly.GetManifestResourceStream(library + "-LICENSE.txt")!);
+                MessageBox.Show(this, reader.ReadToEnd(), library);
+            });
         return menu;
     }
     void Full()

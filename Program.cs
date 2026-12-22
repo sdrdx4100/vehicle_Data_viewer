@@ -192,7 +192,12 @@ partial class Viewer : Form
             if (string.Equals(path, demo64, StringComparison.OrdinalIgnoreCase)) ShowDemo64();
         }
         catch (OperationCanceledException) { }
-        catch (Exception ex) { MessageBox.Show(this, ex.Message, "読み込みエラー", MessageBoxButtons.OK, MessageBoxIcon.Warning); }
+        catch (Exception ex)
+        {
+            string? pathToError = SaveError("ログの読み込み", ex);
+            string note = pathToError == null ? "" : $"\n\nエラーログ\n{pathToError}";
+            MessageBox.Show(this, ex.Message + note, "読み込みエラー", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+        }
         finally { loading = false; }
     }
 
@@ -202,16 +207,20 @@ partial class Viewer : Form
         try
         {
             Text = $"Vehicle Data Viewer - [{Path.GetFileName(path)}]";
+            if (log.Sheet != null) Text += $"  /  {log.Sheet}";
             find.Clear(); find.BackColor = Color.White;
             source = path;
             query = null;
             tabs.SelectedIndex = 0;
             table.Columns.Clear();
             plot.Reference = null;
-            plot.Data = log;
-            LoadAxes(log);
+            // Drop indices belonging to the previous log before invalidation can redraw the plots.
+            plot.Channels = [];
+            plot.Highlight = null;
             plot.CursorRow = 0;
+            plot.Data = log;
             plot.ResetRange();
+            LoadAxes(log);
             foreach (var h in log.Headers)
                 table.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = h, Width = 178, SortMode = DataGridViewColumnSortMode.NotSortable });
             table.RowCount = log.X.Length;
@@ -227,6 +236,8 @@ partial class Viewer : Form
             FilterSignals(0);
             RefreshSignals();
             info.Text = $"{(path == demo64 ? "64信号サンプル（架空データ）" : path == demo ? "サンプル走行（架空データ）" : Path.GetFileName(path))}     |     {log.X.Length:N0} 行     |     {log.Signals.Count} 項目     |     横軸    {log.Axis}";
+            if (log.TimeColumn < 0 && log.Axis.StartsWith("行番号（", StringComparison.Ordinal))
+                info.Text = $"横軸  {log.Axis}    ｜  列設定で変更できます    ｜  {log.X.Length:N0} 行";
             if (log.IsMdf) info.Text = $"MDF {log.MdfVersion}  |  {log.Signals.Count} 信号  |  {log.X.Length:N0} 時刻  |  秒・前値保持  |  対象外 {log.Excluded}";
             route.Detect();
             ShowHits();

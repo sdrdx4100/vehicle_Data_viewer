@@ -1,7 +1,7 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <Version>0.3.6</Version>
+    <Version>0.3.7</Version>
     <ApplicationIcon>VehicleViewer.ico</ApplicationIcon>
     <OutputType>WinExe</OutputType>
     <TargetFramework>net10.0-windows</TargetFramework>
@@ -26,11 +26,12 @@
 
   <ItemGroup>
     <EmbeddedResource Include="VehicleViewer.ico" LogicalName="VehicleViewer.ico" />
-    <EmbeddedResource Include="demo.csv;demo64.csv;demo.mf4;demo.mdf;Mdf4Net-LICENSE.txt" LogicalName="%(Filename)%(Extension)" />
+    <EmbeddedResource Include="demo.xlsx;demo.csv;demo64.csv;demo.mf4;demo.mdf;Mdf4Net-LICENSE.txt;ExcelDataReader-LICENSE.txt" LogicalName="%(Filename)%(Extension)" />
   </ItemGroup>
 
   <ItemGroup>
     <None Update="Diagnose.cmd" CopyToPublishDirectory="PreserveNewest" Condition="'$(PublishSingleFile)' != 'true'" />
     <PackageReference Include="Mdf4Net" Version="0.5.0" />
+    <PackageReference Include="ExcelDataReader" Version="3.9.0" />
   </ItemGroup>
 </Project>

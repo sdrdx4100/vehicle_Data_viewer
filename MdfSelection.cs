@@ -4,7 +4,21 @@ partial class Viewer
 {
     Log ReadInteractive(string path) => Log.IsMeasurement(path)
         ? MdfReader.Read(path, names => PickMdfChannels(path, names))
-        : Log.Read(path);
+        : Log.IsExcel(path) ? Log.ReadExcel(path, PickSheet) : Log.Read(path);
+
+    string PickSheet(string[] names)
+    {
+        using var dialog = Dialog("読み込むシートを選択", 420, 115);
+        var list = Options(names, 0, 390);
+        list.Location = new(12, 12);
+        var ok = new Button { Text = "開く", Location = new(190, 60), Size = new(100, 32), DialogResult = DialogResult.OK };
+        var cancel = new Button { Text = "キャンセル", Location = new(302, 60), Size = new(100, 32), DialogResult = DialogResult.Cancel };
+        dialog.Controls.AddRange([list, ok, cancel]);
+        dialog.AcceptButton = ok;
+        dialog.CancelButton = cancel;
+        if (dialog.ShowDialog(this) != DialogResult.OK) throw new OperationCanceledException();
+        return names[list.SelectedIndex];
+    }
 
     bool[]? PickMdfChannels(string path, string[] names, Action<Form>? test = null)
     {

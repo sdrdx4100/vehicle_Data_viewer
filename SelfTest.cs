@@ -288,5 +288,6 @@ partial class Viewer
         }
         finally { File.Delete(file); }
         MdfTests(v,Check,Shot);
+        ImportTests(v, Check);
     }
 }
